@@ -1,9 +1,5 @@
 package org.delcom.app.services;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,48 +7,84 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
 @Service
 public class FileStorageService {
-    @Value("${app.upload.dir:./uploads}")
-    protected String uploadDir;
 
-    public String storeFile(MultipartFile file, UUID todoId) throws IOException {
-        // Buat directory jika belum ada
-        Path uploadPath = Paths.get(uploadDir);
-        if (!Files.exists(uploadPath)) {
-            Files.createDirectories(uploadPath);
+    private final Path fileStorageLocation;
+
+    public FileStorageService(@Value("${app.upload.dir:./uploads}") String uploadDir) {
+        this.fileStorageLocation = Paths.get(uploadDir).toAbsolutePath().normalize();
+
+        try {
+            Files.createDirectories(this.fileStorageLocation);
+        } catch (Exception e) {
+            throw new RuntimeException("Could not create upload directory!", e);
         }
-
-        // Generate unique filename
-        String originalFilename = file.getOriginalFilename();
-        String fileExtension = "";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
-        }
-
-        String filename = "cover_" + todoId.toString() + fileExtension;
-
-        // Simpan file
-        Path filePath = uploadPath.resolve(filename);
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-
-        return filename;
     }
 
-    public boolean deleteFile(String filename) {
+    /**
+     * Menyimpan file upload
+     * 
+     * @param file MultipartFile yang akan disimpan
+     * @param fertilizerId UUID fertilizer sebagai prefix nama file
+     * @return Nama file yang disimpan
+     * @throws IOException jika terjadi error saat menyimpan file
+     */
+    public String storeFile(MultipartFile file, UUID fertilizerId) throws IOException {
+        // Normalize file name
+        String originalFileName = file.getOriginalFilename();
+        if (originalFileName == null || originalFileName.isEmpty()) {
+            throw new IOException("Invalid file name");
+        }
+
+        // Ambil extension
+        String extension = "";
+        int dotIndex = originalFileName.lastIndexOf('.');
+        if (dotIndex > 0) {
+            extension = originalFileName.substring(dotIndex);
+        }
+
+        // Generate unique filename: fertilizerId_timestamp.extension
+        String fileName = fertilizerId + "_" + System.currentTimeMillis() + extension;
+
+        // Check if file contains invalid characters
+        if (fileName.contains("..")) {
+            throw new IOException("Invalid file path: " + fileName);
+        }
+
+        // Copy file to target location
+        Path targetLocation = this.fileStorageLocation.resolve(fileName);
+        Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
+
+        return fileName;
+    }
+
+    /**
+     * Load file dari storage
+     * 
+     * @param fileName Nama file yang akan di-load
+     * @return Path ke file
+     */
+    public Path loadFile(String fileName) {
+        return fileStorageLocation.resolve(fileName).normalize();
+    }
+
+    /**
+     * Hapus file dari storage
+     * 
+     * @param fileName Nama file yang akan dihapus
+     * @return true jika berhasil, false jika gagal
+     */
+    public boolean deleteFile(String fileName) {
         try {
-            Path filePath = Paths.get(uploadDir).resolve(filename);
+            Path filePath = fileStorageLocation.resolve(fileName).normalize();
             return Files.deleteIfExists(filePath);
         } catch (IOException e) {
             return false;
         }
-    }
-
-    public Path loadFile(String filename) {
-        return Paths.get(uploadDir).resolve(filename);
-    }
-
-    public boolean fileExists(String filename) {
-        return Files.exists(loadFile(filename));
     }
 }

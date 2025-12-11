@@ -5,26 +5,31 @@ import jakarta.validation.constraints.NotBlank;
 
 public class LoginForm {
 
-    @NotBlank(message = "Email harus diisi")
+    @NotBlank(message = "Email tidak boleh kosong")
     @Email(message = "Format email tidak valid")
-    private String email;
+    private String username; // Spring Security menggunakan 'username'
 
-    @NotBlank(message = "Kata sandi harus diisi")
+    @NotBlank(message = "Password tidak boleh kosong")
     private String password;
 
     private boolean rememberMe;
 
-    // Constructor
+    // Constructors
     public LoginForm() {
     }
 
-    // Getters and Setters
-    public String getEmail() {
-        return email;
+    public LoginForm(String username, String password) {
+        this.username = username;
+        this.password = password;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
+    // Getters and Setters
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getPassword() {

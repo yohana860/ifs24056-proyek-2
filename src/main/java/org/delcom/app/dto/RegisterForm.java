@@ -2,21 +2,34 @@ package org.delcom.app.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public class RegisterForm {
 
-    @NotBlank(message = "Nama harus diisi")
+    @NotBlank(message = "Nama tidak boleh kosong")
+    @Size(min = 3, max = 100, message = "Nama harus antara 3-100 karakter")
     private String name;
 
-    @NotBlank(message = "Email harus diisi")
+    @NotBlank(message = "Email tidak boleh kosong")
     @Email(message = "Format email tidak valid")
     private String email;
 
-    @NotBlank(message = "Kata sandi harus diisi")
+    @NotBlank(message = "Password tidak boleh kosong")
+    @Size(min = 6, message = "Password minimal 6 karakter")
     private String password;
 
-    // Constructor
+    @NotBlank(message = "Konfirmasi password tidak boleh kosong")
+    private String confirmPassword;
+
+    // Constructors
     public RegisterForm() {
+    }
+
+    public RegisterForm(String name, String email, String password, String confirmPassword) {
+        this.name = name;
+        this.email = email;
+        this.password = password;
+        this.confirmPassword = confirmPassword;
     }
 
     // Getters and Setters
@@ -42,5 +55,13 @@ public class RegisterForm {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getConfirmPassword() {
+        return confirmPassword;
+    }
+
+    public void setConfirmPassword(String confirmPassword) {
+        this.confirmPassword = confirmPassword;
     }
 }

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/base}"
+      lang="id">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Detail Pupuk</title>
+</head>
+<body>
+<div layout:fragment="content" class="container mt-4">
+    
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Dashboard</a></li>
+            <li class="breadcrumb-item active">Detail Pupuk</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- Image Section -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-body text-center">
+                    <div th:if="${fertilizer.imageUrl != null}" class="mb-3">
+                        <img th:src="@{/fertilizers/image/{filename}(filename=${fertilizer.imageUrl})}" 
+                             alt="Foto Pupuk" 
+                             class="img-fluid rounded"
+                             style="max-height: 300px; object-fit: cover;"/>
+                    </div>
+                    <div th:unless="${fertilizer.imageUrl != null}" class="mb-3">
+                        <div class="bg-light rounded d-flex align-items-center justify-content-center" 
+                             style="height: 300px;">
+                            <i class="bi bi-image text-muted" style="font-size: 5rem;"></i>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#editImageModal">
+                        <i class="bi bi-camera"></i> Upload Foto
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="card shadow-sm mt-3">
+                <div class="card-body">
+                    <h6 class="card-title mb-3">Informasi Cepat</h6>
+                    <div class="mb-2">
+                        <small class="text-muted">Total Nilai Stok</small>
+                        <h5 th:text="'Rp ' + ${#numbers.formatDecimal(fertilizer.totalValue, 0, 'COMMA', 0, 'POINT')}">
+                            Rp 5.000.000
+                        </h5>
+                    </div>
+                    <div class="mb-2">
+                        <small class="text-muted">Status Stok</small>
+                        <div>
+                            <span th:if="${fertilizer.lowStock}" class="badge bg-danger">Stok Rendah</span>
+                            <span th:unless="${fertilizer.lowStock}" class="badge bg-success">Stok Cukup</span>
+                        </div>
+                    </div>
+                    <div>
+                        <small class="text-muted">Status Kadaluarsa</small>
+                        <div>
+                            <span th:if="${fertilizer.expired}" class="badge bg-danger">Kadaluarsa</span>
+                            <span th:unless="${fertilizer.expired}" class="badge bg-success">Aktif</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detail Section -->
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0" th:text="${fertilizer.name}">Pupuk Urea</h4>
+                        <a th:href="@{/}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Kembali
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Nama Pupuk</label>
+                            <p class="fw-bold" th:text="${fertilizer.name}">Pupuk Urea</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Tipe Pupuk</label>
+                            <p>
+                                <span class="badge bg-info" th:text="${fertilizer.type}">NPK</span>
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Stok Tersedia</label>
+                            <p class="fw-bold" th:text="${fertilizer.stock} + ' kg'">100 kg</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Harga per kg</label>
+                            <p class="fw-bold text-success" 
+                               th:text="'Rp ' + ${#numbers.formatDecimal(fertilizer.price, 0, 'COMMA', 0, 'POINT')}">
+                                Rp 50.000
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Supplier</label>
+                            <p th:text="${fertilizer.supplier}">PT Pupuk Indonesia</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Tanggal Kadaluarsa</label>
+                            <p th:text="${#temporals.format(fertilizer.expiryDate, 'dd MMMM yyyy')}">
+                                31 Desember 2025
+                            </p>
+                        </div>
+                        <div class="col-12">
+                            <label class="text-muted small">Deskripsi</label>
+                            <p th:text="${fertilizer.description}">
+                                Pupuk berkualitas tinggi untuk meningkatkan hasil panen.
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Dibuat Pada</label>
+                            <p th:text="${#temporals.format(fertilizer.createdAt, 'dd MMMM yyyy HH:mm')}">
+                                10 Desember 2025 09:00
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Terakhir Diubah</label>
+                            <p th:text="${#temporals.format(fertilizer.updatedAt, 'dd MMMM yyyy HH:mm')}">
+                                10 Desember 2025 09:30
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Image -->
+<div th:replace="~{models/fertilizers/edit-image :: editImageModal}"></div>
+
+</body>
+</html>

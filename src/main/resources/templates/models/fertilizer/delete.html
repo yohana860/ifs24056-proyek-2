@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="deleteFertilizerModal">
+    <div class="modal fade" id="deleteFertilizerModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 20px; border: none; overflow: hidden;">
+                <form th:action="@{/fertilizers/delete}" method="post">
+                    <input type="hidden" id="deleteFertilizerId" name="id"/>
+                    <div class="modal-header" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white; border: none; padding: 1.5rem 2rem;">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-trash-fill me-2"></i>Hapus Pupuk
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body" style="padding: 2rem;">
+                        <div class="alert" style="background: linear-gradient(135deg, #fee2e2, #fecaca); color: #991b1b; border: none; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-exclamation-triangle-fill me-3" style="font-size: 2rem;"></i>
+                                <div>
+                                    <strong>Peringatan!</strong>
+                                    <p class="mb-0 small mt-1">Data yang sudah dihapus tidak dapat dikembalikan.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <p class="mb-3">
+                            Anda yakin ingin menghapus pupuk: 
+                            <strong id="deleteFertilizerName" class="text-danger"></strong>?
+                        </p>
+                        
+                        <div class="mb-0">
+                            <label class="form-label fw-semibold">
+                                <i class="bi bi-keyboard-fill text-muted me-2"></i>Ketik nama pupuk untuk konfirmasi
+                                <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   name="confirmName" 
+                                   placeholder="Ketik nama pupuk yang sama"
+                                   style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                   required/>
+                            <small class="text-muted">Masukkan nama pupuk yang persis sama dengan di atas</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border: none; padding: 1.5rem 2rem; background: #f9fafb;">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius: 10px; padding: 0.625rem 1.5rem; font-weight: 500;">
+                            <i class="bi bi-x-lg me-2"></i>Batal
+                        </button>
+                        <button type="submit" class="btn" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white; border-radius: 10px; padding: 0.625rem 1.5rem; font-weight: 600; border: none; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);">
+                            <i class="bi bi-trash-fill me-2"></i>Hapus Sekarang
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

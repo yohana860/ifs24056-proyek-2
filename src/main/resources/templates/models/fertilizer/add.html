@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="addFertilizerModal">
+    <div class="modal fade" id="addFertilizerModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 20px; border: none; overflow: hidden;">
+                <form th:action="@{/fertilizers/add}" method="post" th:object="${fertilizerForm}">
+                    <div class="modal-header" style="background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; padding: 1.5rem 2rem;">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-plus-circle-fill me-2"></i>Tambah Pupuk Baru
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body" style="padding: 2rem;">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-tag-fill text-primary me-2"></i>Nama Pupuk
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       th:field="*{name}" 
+                                       placeholder="Contoh: Pupuk Urea"
+                                       style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                       required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-collection-fill text-info me-2"></i>Tipe Pupuk
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" 
+                                        th:field="*{type}"
+                                        style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                        required>
+                                    <option value="">-- Pilih Tipe --</option>
+                                    <option value="Organik">🌱 Organik</option>
+                                    <option value="Anorganik">⚗️ Anorganik</option>
+                                    <option value="NPK">🧪 NPK</option>
+                                    <option value="Urea">💎 Urea</option>
+                                    <option value="TSP">🔬 TSP</option>
+                                    <option value="ZA">⚡ ZA</option>
+                                    <option value="KCL">🧊 KCL</option>
+                                    <option value="Lainnya">📦 Lainnya</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-box-seam-fill text-success me-2"></i>Stok (kg)
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <input type="number" 
+                                       class="form-control" 
+                                       th:field="*{stock}" 
+                                       min="0"
+                                       placeholder="0"
+                                       style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                       required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-currency-dollar text-warning me-2"></i>Harga per kg (Rp)
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <input type="number" 
+                                       class="form-control" 
+                                       th:field="*{price}" 
+                                       min="0" 
+                                       step="0.01"
+                                       placeholder="0"
+                                       style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                       required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-building-fill text-secondary me-2"></i>Supplier
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       th:field="*{supplier}"
+                                       placeholder="Contoh: PT Pupuk Indonesia"
+                                       style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                       required/>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-calendar-event-fill text-danger me-2"></i>Tanggal Kadaluarsa
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <input type="date" 
+                                       class="form-control" 
+                                       th:field="*{expiryDate}"
+                                       style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                       required/>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">
+                                    <i class="bi bi-card-text text-muted me-2"></i>Deskripsi
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <textarea class="form-control" 
+                                          th:field="*{description}" 
+                                          rows="3"
+                                          placeholder="Deskripsi lengkap tentang pupuk..."
+                                          style="border-radius: 10px; border: 2px solid #e5e7eb; padding: 0.75rem;"
+                                          required></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="border: none; padding: 1.5rem 2rem; background: #f9fafb;">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius: 10px; padding: 0.625rem 1.5rem; font-weight: 500;">
+                            <i class="bi bi-x-lg me-2"></i>Batal
+                        </button>
+                        <button type="submit" class="btn" style="background: linear-gradient(135deg, #10b981, #059669); color: white; border-radius: 10px; padding: 0.625rem 1.5rem; font-weight: 600; border: none; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
+                            <i class="bi bi-check-lg me-2"></i>Simpan Pupuk
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
