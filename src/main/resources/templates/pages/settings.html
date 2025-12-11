@@ -13,71 +13,23 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
             margin-bottom: 1.5rem;
         }
-        
-        .settings-header {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            padding-bottom: 1.5rem;
-            border-bottom: 2px solid #f3f4f6;
-            margin-bottom: 1.5rem;
-        }
-        
-        .settings-icon {
-            width: 50px;
-            height: 50px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
-        }
-        
-        .form-switch .form-check-input {
-            width: 3rem;
-            height: 1.5rem;
-            cursor: pointer;
-        }
-        
         .profile-photo {
-            width: 120px;
-            height: 120px;
-            border-radius: 20px;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
             background: linear-gradient(135deg, #10b981, #059669);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 3rem;
+            font-size: 2rem;
             font-weight: 700;
             color: white;
-            position: relative;
-            overflow: hidden;
         }
-        
-        .profile-photo:hover .photo-overlay {
-            opacity: 1;
-        }
-        
-        .photo-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-            cursor: pointer;
-        }
-        
-        .danger-zone {
-            border: 2px solid #fee2e2;
-            background: #fef2f2;
-            border-radius: 12px;
-            padding: 1.5rem;
+        .settings-icon {
+            width: 40px; height: 40px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem;
         }
     </style>
 </head>
@@ -88,7 +40,7 @@
     <div class="top-bar">
         <div class="welcome-text">
             <h4><i class="bi bi-gear me-2"></i>Pengaturan</h4>
-            <p>Kelola profil dan preferensi aplikasi Anda</p>
+            <p>Kelola profil dan preferensi aplikasi</p>
         </div>
         <div class="user-menu">
             <div class="user-avatar" th:text="${#strings.substring(auth.name, 0, 1)}">T</div>
@@ -99,337 +51,113 @@
         <div class="col-lg-8">
             <!-- Profile Settings -->
             <div class="settings-section">
-                <div class="settings-header">
-                    <div class="settings-icon" style="background: linear-gradient(135deg, #10b981, #059669); color: white;">
+                <div class="d-flex align-items-center mb-4">
+                    <div class="settings-icon me-3" style="background: #ecfdf5; color: #10b981;">
                         <i class="bi bi-person-fill"></i>
                     </div>
-                    <div>
-                        <h5 class="mb-1">Profil Pengguna</h5>
-                        <p class="text-muted mb-0 small">Kelola informasi akun Anda</p>
-                    </div>
+                    <h5 class="mb-0">Profil Pengguna</h5>
                 </div>
 
-                <div class="d-flex gap-4 mb-4">
+                <div class="d-flex align-items-center gap-4 mb-4">
                     <div class="profile-photo">
                         <span th:text="${#strings.substring(auth.name, 0, 1)}">T</span>
-                        <div class="photo-overlay">
-                            <i class="bi bi-camera-fill text-white" style="font-size: 2rem;"></i>
-                        </div>
-                    </div>
-                    <div class="flex-grow-1">
-                        <h5 th:text="${auth.name}">Test User</h5>
-                        <p class="text-muted mb-3" th:text="${auth.email}">test@example.com</p>
-                        <button class="btn btn-sm btn-primary">
-                            <i class="bi bi-camera me-2"></i>Ubah Foto
-                        </button>
-                    </div>
-                </div>
-
-                <form id="profileForm">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Nama Lengkap</label>
-                            <input type="text" class="form-control" th:value="${auth.name}"/>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Email</label>
-                            <input type="email" class="form-control" th:value="${auth.email}"/>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Telepon</label>
-                            <input type="tel" class="form-control" placeholder="+62 812-3456-7890"/>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Perusahaan</label>
-                            <input type="text" class="form-control" placeholder="Nama Perusahaan"/>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label fw-semibold">Alamat</label>
-                            <textarea class="form-control" rows="2"></textarea>
-                        </div>
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-check-lg me-2"></i>Simpan Perubahan
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Security Settings -->
-            <div class="settings-section">
-                <div class="settings-header">
-                    <div class="settings-icon" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white;">
-                        <i class="bi bi-shield-lock-fill"></i>
                     </div>
                     <div>
-                        <h5 class="mb-1">Keamanan</h5>
-                        <p class="text-muted mb-0 small">Kelola password dan keamanan akun</p>
-                    </div>
-                </div>
-
-                <form id="securityForm">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label fw-semibold">Password Saat Ini</label>
-                            <input type="password" class="form-control"/>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Password Baru</label>
-                            <input type="password" class="form-control"/>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold">Konfirmasi Password Baru</label>
-                            <input type="password" class="form-control"/>
-                        </div>
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-danger">
-                                <i class="bi bi-key-fill me-2"></i>Ubah Password
-                            </button>
-                        </div>
-                    </div>
-                </form>
-
-                <hr class="my-4"/>
-
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="twoFactor">
-                    <label class="form-check-label fw-semibold" for="twoFactor">
-                        Aktifkan Autentikasi 2 Faktor
-                        <small class="d-block text-muted">Tambahan keamanan untuk akun Anda</small>
-                    </label>
-                </div>
-
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="loginNotif" checked>
-                    <label class="form-check-label fw-semibold" for="loginNotif">
-                        Notifikasi Login Baru
-                        <small class="d-block text-muted">Dapatkan email saat ada login dari perangkat baru</small>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Notification Settings -->
-            <div class="settings-section">
-                <div class="settings-header">
-                    <div class="settings-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white;">
-                        <i class="bi bi-bell-fill"></i>
-                    </div>
-                    <div>
-                        <h5 class="mb-1">Notifikasi</h5>
-                        <p class="text-muted mb-0 small">Kelola preferensi notifikasi</p>
-                    </div>
-                </div>
-
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="emailNotif" checked>
-                    <label class="form-check-label fw-semibold" for="emailNotif">
-                        Notifikasi Email
-                        <small class="d-block text-muted">Terima notifikasi melalui email</small>
-                    </label>
-                </div>
-
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="stockAlert" checked>
-                    <label class="form-check-label fw-semibold" for="stockAlert">
-                        Alert Stok Rendah
-                        <small class="d-block text-muted">Notifikasi saat stok pupuk menipis</small>
-                    </label>
-                </div>
-
-                <div class="form-check form-switch mb-3">
-                    <input class="form-check-input" type="checkbox" id="expiryAlert" checked>
-                    <label class="form-check-label fw-semibold" for="expiryAlert">
-                        Alert Kadaluarsa
-                        <small class="d-block text-muted">Notifikasi saat pupuk akan kadaluarsa</small>
-                    </label>
-                </div>
-
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="reportNotif">
-                    <label class="form-check-label fw-semibold" for="reportNotif">
-                        Laporan Mingguan
-                        <small class="d-block text-muted">Terima ringkasan laporan setiap minggu</small>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Appearance Settings -->
-            <div class="settings-section">
-                <div class="settings-header">
-                    <div class="settings-icon" style="background: linear-gradient(135deg, #6366f1, #4f46e5); color: white;">
-                        <i class="bi bi-palette-fill"></i>
-                    </div>
-                    <div>
-                        <h5 class="mb-1">Tampilan</h5>
-                        <p class="text-muted mb-0 small">Sesuaikan tampilan aplikasi</p>
+                        <h5 class="mb-1" th:text="${auth.name}">Nama User</h5>
+                        <p class="text-muted mb-0" th:text="${auth.email}">email@example.com</p>
                     </div>
                 </div>
 
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Tema Warna</label>
-                        <select class="form-select">
-                            <option value="light" selected>Terang</option>
-                            <option value="dark">Gelap</option>
-                            <option value="auto">Otomatis</option>
-                        </select>
+                        <label class="form-label text-muted small fw-bold">NAMA LENGKAP</label>
+                        <input type="text" class="form-control" th:value="${auth.name}" readonly>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Bahasa</label>
-                        <select class="form-select">
-                            <option value="id" selected>Bahasa Indonesia</option>
-                            <option value="en">English</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Format Tanggal</label>
-                        <select class="form-select">
-                            <option value="dd/mm/yyyy" selected>DD/MM/YYYY</option>
-                            <option value="mm/dd/yyyy">MM/DD/YYYY</option>
-                            <option value="yyyy-mm-dd">YYYY-MM-DD</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Zona Waktu</label>
-                        <select class="form-select">
-                            <option value="wib" selected>WIB (UTC+7)</option>
-                            <option value="wita">WITA (UTC+8)</option>
-                            <option value="wit">WIT (UTC+9)</option>
-                        </select>
+                        <label class="form-label text-muted small fw-bold">EMAIL</label>
+                        <input type="text" class="form-control" th:value="${auth.email}" readonly>
                     </div>
                 </div>
             </div>
 
-            <!-- Data Management -->
+            <!-- Notifikasi -->
             <div class="settings-section">
-                <div class="settings-header">
-                    <div class="settings-icon" style="background: linear-gradient(135deg, #22c55e, #16a34a); color: white;">
-                        <i class="bi bi-database-fill"></i>
+                <div class="d-flex align-items-center mb-4">
+                    <div class="settings-icon me-3" style="background: #fffbeb; color: #f59e0b;">
+                        <i class="bi bi-bell-fill"></i>
                     </div>
-                    <div>
-                        <h5 class="mb-1">Manajemen Data</h5>
-                        <p class="text-muted mb-0 small">Kelola dan ekspor data Anda</p>
-                    </div>
+                    <h5 class="mb-0">Notifikasi</h5>
                 </div>
 
-                <div class="d-flex gap-2 flex-wrap">
-                    <button class="btn btn-outline-success">
-                        <i class="bi bi-download me-2"></i>Ekspor Data Pupuk
-                    </button>
-                    <button class="btn btn-outline-primary">
-                        <i class="bi bi-file-earmark-arrow-up me-2"></i>Impor Data
-                    </button>
-                    <button class="btn btn-outline-warning">
-                        <i class="bi bi-archive me-2"></i>Backup Data
-                    </button>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="stockAlert" checked onchange="toggleSetting('Alert Stok')">
+                    <label class="form-check-label" for="stockAlert">Alert Stok Rendah</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="expiryAlert" checked onchange="toggleSetting('Alert Kadaluarsa')">
+                    <label class="form-check-label" for="expiryAlert">Alert Kadaluarsa</label>
+                </div>
+
+                <!-- Alert Feedback -->
+                <div id="notifSuccess" class="alert alert-success mt-3 py-2" style="display: none;">
+                    <i class="bi bi-check-circle me-2"></i><span id="notifText">Pengaturan disimpan</span>
                 </div>
             </div>
 
-            <!-- Danger Zone -->
+            <!-- Keamanan -->
             <div class="settings-section">
-                <div class="danger-zone">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="text-danger mb-1">
-                                <i class="bi bi-exclamation-triangle-fill me-2"></i>Zona Berbahaya
-                            </h6>
-                            <p class="text-muted mb-0 small">Tindakan berikut bersifat permanen dan tidak dapat dibatalkan</p>
-                        </div>
-                        <button class="btn btn-danger" onclick="confirmDeleteAccount()">
-                            <i class="bi bi-trash me-2"></i>Hapus Akun
-                        </button>
+                <div class="d-flex align-items-center mb-4">
+                    <div class="settings-icon me-3" style="background: #fef2f2; color: #ef4444;">
+                        <i class="bi bi-shield-lock-fill"></i>
                     </div>
+                    <h5 class="mb-0">Keamanan</h5>
                 </div>
+                <form onsubmit="event.preventDefault(); alert('Fitur ubah password demo sukses!');">
+                    <div class="mb-3">
+                        <label class="form-label">Password Baru</label>
+                        <input type="password" class="form-control" placeholder="••••••••">
+                    </div>
+                    <button class="btn btn-outline-danger">Ubah Password</button>
+                </form>
             </div>
-
         </div>
 
-        <!-- Sidebar -->
+        <!-- Sidebar Info -->
         <div class="col-lg-4">
-            <!-- Account Info Card -->
-            <div class="settings-section sticky-top" style="top: 2rem;">
-                <div class="text-center mb-4">
-                    <div class="profile-photo mx-auto mb-3">
-                        <span th:text="${#strings.substring(auth.name, 0, 1)}">T</span>
-                    </div>
-                    <h5 th:text="${auth.name}">Test User</h5>
-                    <p class="text-muted mb-0 small" th:text="${auth.email}">test@example.com</p>
-                </div>
-
-                <div class="d-grid gap-2">
-                    <div class="d-flex justify-content-between align-items-center p-3 rounded" style="background: #f9fafb;">
-                        <div>
-                            <small class="text-muted d-block">Status Akun</small>
-                            <strong class="text-success">Aktif</strong>
-                        </div>
-                        <i class="bi bi-check-circle-fill text-success" style="font-size: 1.5rem;"></i>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center p-3 rounded" style="background: #f9fafb;">
-                        <div>
-                            <small class="text-muted d-block">Anggota Sejak</small>
-                            <strong>Januari 2024</strong>
-                        </div>
-                        <i class="bi bi-calendar-check text-primary" style="font-size: 1.5rem;"></i>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center p-3 rounded" style="background: #f9fafb;">
-                        <div>
-                            <small class="text-muted d-block">Total Pupuk</small>
-                            <strong>4 Item</strong>
-                        </div>
-                        <i class="bi bi-box-seam text-warning" style="font-size: 1.5rem;"></i>
-                    </div>
-                </div>
-
-                <hr class="my-4"/>
-
-                <div class="d-grid gap-2">
-                    <a href="/" class="btn btn-outline-primary">
-                        <i class="bi bi-house me-2"></i>Kembali ke Dashboard
-                    </a>
-                    <button class="btn btn-outline-secondary">
-                        <i class="bi bi-question-circle me-2"></i>Bantuan & Dukungan
-                    </button>
+            <div class="settings-section">
+                <h6 class="text-muted mb-3">Ringkasan Akun</h6>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Status
+                        <span class="badge bg-success rounded-pill">Aktif</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        Total Item Pupuk
+                        <!-- Ini yang sebelumnya error karena variable null -->
+                        <span class="fw-bold" th:text="${totalFertilizers} + ' Item'">0 Item</span>
+                    </li>
+                </ul>
+                <hr>
+                <div class="d-grid">
+                    <a href="/" class="btn btn-primary">Ke Dashboard</a>
                 </div>
             </div>
         </div>
     </div>
-
 </div>
 
 <script layout:fragment="scripts">
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('✅ Settings page loaded');
-    
-    // Profile form submit
-    document.getElementById('profileForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        alert('✅ Profil berhasil diperbarui! (Fitur akan terhubung ke backend)');
-    });
-    
-    // Security form submit
-    document.getElementById('securityForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        alert('✅ Password berhasil diubah! (Fitur akan terhubung ke backend)');
-    });
-    
-    // Switch handlers
-    document.querySelectorAll('.form-check-input[type="checkbox"]').forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
-            console.log(this.id + ' changed to: ' + this.checked);
-        });
-    });
-});
-
-function confirmDeleteAccount() {
-    if (confirm('⚠️ PERINGATAN: Menghapus akun akan menghapus SEMUA data Anda secara permanen!\n\nApakah Anda yakin ingin melanjutkan?')) {
-        if (confirm('Konfirmasi sekali lagi. Data yang dihapus TIDAK DAPAT dikembalikan!')) {
-            alert('Akun akan dihapus (Fitur akan terhubung ke backend)');
-        }
+    function toggleSetting(name) {
+        const notif = document.getElementById('notifSuccess');
+        const text = document.getElementById('notifText');
+        
+        text.innerText = name + ' berhasil diperbarui!';
+        notif.style.display = 'block';
+        
+        setTimeout(() => {
+            notif.style.display = 'none';
+        }, 3000);
     }
-}
 </script>
 </body>
 </html>

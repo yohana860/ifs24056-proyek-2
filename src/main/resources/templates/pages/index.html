@@ -104,7 +104,6 @@
                     </td>
                     <td>
                         <div class="d-flex align-items-center">
-                            <!-- Gambar Pupuk -->
                             <div class="avatar-sm me-3" style="width: 50px; height: 50px; border-radius: 12px; overflow: hidden; border: 2px solid #e5e7eb;">
                                 <img th:if="${fertilizer.imagePath != null}" 
                                      th:src="@{/fertilizers/image/{filename}(filename=${fertilizer.imagePath})}"
@@ -148,32 +147,45 @@
                     </td>
                     <td>
                         <div class="btn-group btn-group-sm" role="group">
-                            <a th:href="@{/fertilizers/{id}(id=${fertilizer.id})}" 
-                               class="btn btn-sm"
-                               style="background: #dbeafe; color: #1e40af;"
-                               title="Detail">
+                            <!-- ✅ Tombol Detail - Menampilkan Modal -->
+                            <button type="button"
+                                    class="btn btn-sm btn-view-fertilizer"
+                                    style="background: #dbeafe; color: #1e40af; border: none;"
+                                    th:attr="
+                                        data-id=${fertilizer.id},
+                                        data-name=${fertilizer.name},
+                                        data-type=${fertilizer.type},
+                                        data-stock=${fertilizer.stock},
+                                        data-price=${fertilizer.price},
+                                        data-supplier=${fertilizer.supplier},
+                                        data-expiry-date=${#temporals.format(fertilizer.expiryDate, 'yyyy-MM-dd')},
+                                        data-description=${fertilizer.description},
+                                        data-image=${fertilizer.imagePath}"
+                                    title="Lihat Detail">
                                 <i class="bi bi-eye-fill"></i>
-                            </a>
+                            </button>
                             <button type="button"
                                     class="btn btn-sm btn-edit-fertilizer"
-                                    style="background: #fef3c7; color: #92400e;"
-                                    th:data-id="${fertilizer.id}"
-                                    th:data-name="${fertilizer.name}"
-                                    th:data-type="${fertilizer.type}"
-                                    th:data-stock="${fertilizer.stock}"
-                                    th:data-price="${fertilizer.price}"
-                                    th:data-supplier="${fertilizer.supplier}"
-                                    th:data-expiry-date="${fertilizer.expiryDate}"
-                                    th:data-description="${fertilizer.description}"
-                                    title="Edit">
+                                    style="background: #fef3c7; color: #92400e; border: none;"
+                                    th:attr="
+                                        data-id=${fertilizer.id},
+                                        data-name=${fertilizer.name},
+                                        data-type=${fertilizer.type},
+                                        data-stock=${fertilizer.stock},
+                                        data-price=${fertilizer.price},
+                                        data-supplier=${fertilizer.supplier},
+                                        data-expiry-date=${#temporals.format(fertilizer.expiryDate, 'yyyy-MM-dd')},
+                                        data-description=${fertilizer.description}"
+                                    title="Edit Data">
                                 <i class="bi bi-pencil-fill"></i>
                             </button>
                             <button type="button"
                                     class="btn btn-sm btn-delete-fertilizer"
-                                    style="background: #fee2e2; color: #991b1b;"
-                                    th:data-id="${fertilizer.id}"
-                                    th:data-name="${fertilizer.name}"
-                                    title="Hapus">
+                                    style="background: #fee2e2; color: #991b1b; border: none;"
+                                    th:attr="
+                                        data-id=${fertilizer.id},
+                                        data-name=${fertilizer.name}"
+                                    title="Hapus Data">
                                 <i class="bi bi-trash-fill"></i>
                             </button>
                         </div>
@@ -193,7 +205,7 @@
         </div>
     </div>
 
-    <!-- MODAL ADD - DENGAN UPLOAD GAMBAR -->
+    <!-- MODAL ADD -->
     <div class="modal fade" id="addFertilizerModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content" style="border-radius: 20px; border: none; overflow: hidden;">
@@ -206,7 +218,6 @@
                     </div>
                     <div class="modal-body" style="padding: 2rem;">
                         <div class="row g-4">
-                            <!-- UPLOAD GAMBAR -->
                             <div class="col-12">
                                 <label class="form-label fw-semibold">
                                     <i class="bi bi-image me-2"></i>Gambar Pupuk (Opsional)
@@ -277,6 +288,61 @@
         </div>
     </div>
 
+    <!-- MODAL DETAIL -->
+    <div class="modal fade" id="viewFertilizerModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 20px; border: none;">
+                <div class="modal-header" style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; padding: 1.5rem 2rem;">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-eye-fill me-2"></i>Detail Pupuk
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" style="padding: 2rem;">
+                    <div class="row g-4">
+                        <div class="col-12 text-center" id="viewImageContainer" style="display: none;">
+                            <img id="viewImage" src="" alt="Gambar Pupuk" style="max-width: 100%; max-height: 300px; border-radius: 16px; border: 2px solid #e5e7eb;"/>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-muted">Nama Pupuk</label>
+                            <p class="fs-5 fw-bold" id="viewName">-</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-muted">Tipe Pupuk</label>
+                            <p class="fs-5" id="viewType">-</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-muted">Stok</label>
+                            <p class="fs-5 fw-bold text-success" id="viewStock">-</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-muted">Harga per kg</label>
+                            <p class="fs-5 fw-bold text-primary" id="viewPrice">-</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-muted">Supplier</label>
+                            <p class="fs-5" id="viewSupplier">-</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-muted">Tanggal Kadaluarsa</label>
+                            <p class="fs-5" id="viewExpiryDate">-</p>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold text-muted">Deskripsi</label>
+                            <p id="viewDescription">-</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="border: none; padding: 1.5rem 2rem; background: #f9fafb;">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-2"></i>Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL EDIT -->
     <div class="modal fade" id="editFertilizerModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -341,7 +407,7 @@
 <!-- Scripts -->
 <script layout:fragment="scripts">
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('✅ Dashboard loaded');
+    console.log('✅ Dashboard loaded - All buttons initialized');
     
     // Preview gambar sebelum upload
     const imageFile = document.getElementById('imageFile');
@@ -364,10 +430,76 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Event listener untuk tombol EDIT
-    document.querySelectorAll('.btn-edit-fertilizer').forEach(btn => {
-        btn.addEventListener('click', function() {
+    // ✅ Event listener untuk tombol VIEW/DETAIL - DIPERBAIKI
+    const viewButtons = document.querySelectorAll('.btn-view-fertilizer');
+    console.log('Found ' + viewButtons.length + ' detail buttons');
+    
+    viewButtons.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            console.log('Detail button clicked!');
+            
             const data = this.dataset;
+            console.log('Data:', data);
+            
+            // Set data ke modal
+            document.getElementById('viewName').textContent = data.name || '-';
+            document.getElementById('viewType').textContent = data.type || '-';
+            document.getElementById('viewStock').textContent = (data.stock || '0') + ' kg';
+            
+            // Format harga
+            const price = parseFloat(data.price || 0);
+            document.getElementById('viewPrice').textContent = 'Rp ' + price.toLocaleString('id-ID');
+            
+            document.getElementById('viewSupplier').textContent = data.supplier || '-';
+            
+            // Format tanggal
+            if (data.expiryDate) {
+                const expiryDate = new Date(data.expiryDate);
+                const options = { day: 'numeric', month: 'long', year: 'numeric' };
+                document.getElementById('viewExpiryDate').textContent = expiryDate.toLocaleDateString('id-ID', options);
+            } else {
+                document.getElementById('viewExpiryDate').textContent = '-';
+            }
+            
+            document.getElementById('viewDescription').textContent = data.description || '-';
+            
+            // Show/hide image
+            const imageContainer = document.getElementById('viewImageContainer');
+            const imageElement = document.getElementById('viewImage');
+            
+            if (data.image && data.image !== 'null' && data.image !== '' && data.image !== 'undefined') {
+                imageElement.src = '/fertilizers/image/' + data.image;
+                imageContainer.style.display = 'block';
+                
+                // Handle image load error
+                imageElement.onerror = function() {
+                    console.log('Image failed to load');
+                    imageContainer.style.display = 'none';
+                };
+            } else {
+                imageContainer.style.display = 'none';
+            }
+            
+            // Show modal
+            const modal = new bootstrap.Modal(document.getElementById('viewFertilizerModal'));
+            modal.show();
+            
+            console.log('Modal should be visible now');
+        });
+    });
+    
+    // ✅ Event listener untuk tombol EDIT
+    const editButtons = document.querySelectorAll('.btn-edit-fertilizer');
+    console.log('Found ' + editButtons.length + ' edit buttons');
+    
+    editButtons.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            console.log('Edit button clicked!');
+            
+            const data = this.dataset;
+            
             document.getElementById('editId').value = data.id;
             document.getElementById('editName').value = data.name;
             document.getElementById('editType').value = data.type;
@@ -377,21 +509,31 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('editExpiryDate').value = data.expiryDate;
             document.getElementById('editDescription').value = data.description;
             
-            new bootstrap.Modal(document.getElementById('editFertilizerModal')).show();
+            const modal = new bootstrap.Modal(document.getElementById('editFertilizerModal'));
+            modal.show();
         });
     });
     
-    // Event listener untuk tombol DELETE
-    document.querySelectorAll('.btn-delete-fertilizer').forEach(btn => {
-        btn.addEventListener('click', function() {
+    // ✅ Event listener untuk tombol DELETE
+    const deleteButtons = document.querySelectorAll('.btn-delete-fertilizer');
+    console.log('Found ' + deleteButtons.length + ' delete buttons');
+    
+    deleteButtons.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            
             const id = this.dataset.id;
             const name = this.dataset.name;
             
-            if (confirm(`Yakin ingin menghapus pupuk "${name}"?`)) {
+            console.log('Delete button clicked for: ' + name);
+            
+            if (confirm('Yakin ingin menghapus pupuk "' + name + '"?\n\nData yang dihapus tidak dapat dikembalikan!')) {
                 window.location.href = '/fertilizers/delete/' + id;
             }
         });
     });
+    
+    console.log('✅ All event listeners attached successfully');
 });
 </script>
 </body>
