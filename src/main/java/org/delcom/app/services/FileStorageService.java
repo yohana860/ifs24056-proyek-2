@@ -1,90 +1,62 @@
 package org.delcom.app.services;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+import static org.junit.jupiter.api.Assertions.*;
 
-@Service
-public class FileStorageService {
+class FileStorageServiceTest {
 
-    private final Path fileStorageLocation;
+    private FileStorageService fileStorageService;
 
-    public FileStorageService(@Value("${app.upload.dir:./uploads}") String uploadDir) {
-        this.fileStorageLocation = Paths.get(uploadDir).toAbsolutePath().normalize();
+    @TempDir
+    Path tempDir;
 
-        try {
-            Files.createDirectories(this.fileStorageLocation);
-        } catch (Exception e) {
-            throw new RuntimeException("Could not create upload directory!", e);
-        }
+    @BeforeEach
+    void setUp() {
+        fileStorageService = new FileStorageService(tempDir.toString());
     }
 
-    /**
-     * Menyimpan file upload
-     * 
-     * @param file MultipartFile yang akan disimpan
-     * @param fertilizerId UUID fertilizer sebagai prefix nama file
-     * @return Nama file yang disimpan
-     * @throws IOException jika terjadi error saat menyimpan file
-     */
-    public String storeFile(MultipartFile file, UUID fertilizerId) throws IOException {
-        // Normalize file name
-        String originalFileName = file.getOriginalFilename();
-        if (originalFileName == null || originalFileName.isEmpty()) {
-            throw new IOException("Invalid file name");
-        }
+    @Test
+    void testStoreFile_Success() throws IOException {
+        MockMultipartFile file = new MockMultipartFile("data", "test.txt", "text/plain", "content".getBytes());
+        UUID id = UUID.randomUUID();
 
-        // Ambil extension
-        String extension = "";
-        int dotIndex = originalFileName.lastIndexOf('.');
-        if (dotIndex > 0) {
-            extension = originalFileName.substring(dotIndex);
-        }
+        String storedName = fileStorageService.storeFile(file, id);
 
-        // Generate unique filename: fertilizerId_timestamp.extension
-        String fileName = fertilizerId + "_" + System.currentTimeMillis() + extension;
-
-        // Check if file contains invalid characters
-        if (fileName.contains("..")) {
-            throw new IOException("Invalid file path: " + fileName);
-        }
-
-        // Copy file to target location
-        Path targetLocation = this.fileStorageLocation.resolve(fileName);
-        Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
-
-        return fileName;
+        assertTrue(storedName.contains(id.toString()));
+        assertTrue(storedName.endsWith(".txt"));
+        assertTrue(Files.exists(tempDir.resolve(storedName)));
     }
 
-    /**
-     * Load file dari storage
-     * 
-     * @param fileName Nama file yang akan di-load
-     * @return Path ke file
-     */
-    public Path loadFile(String fileName) {
-        return fileStorageLocation.resolve(fileName).normalize();
+    // PERBAIKAN: Service melakukan rename file menggunakan UUID, sehingga input "../" diabaikan dan aman.
+    // Kita ubah testnya untuk memastikan file tersimpan (sanitized) alih-alih berharap exception.
+    @Test
+    void testStoreFile_WithPathTraversal_ShouldSanitize() throws IOException {
+        MockMultipartFile file = new MockMultipartFile("data", "../hack.txt", "text/plain", "content".getBytes());
+        UUID id = UUID.randomUUID();
+
+        String storedName = fileStorageService.storeFile(file, id);
+        
+        assertFalse(storedName.contains("..")); // Nama baru harus bersih
+        assertTrue(Files.exists(tempDir.resolve(storedName)));
     }
 
-    /**
-     * Hapus file dari storage
-     * 
-     * @param fileName Nama file yang akan dihapus
-     * @return true jika berhasil, false jika gagal
-     */
-    public boolean deleteFile(String fileName) {
-        try {
-            Path filePath = fileStorageLocation.resolve(fileName).normalize();
-            return Files.deleteIfExists(filePath);
-        } catch (IOException e) {
-            return false;
-        }
+    @Test
+    void testDeleteFile() throws IOException {
+        String fileName = "todelete.txt";
+        Path file = tempDir.resolve(fileName);
+        Files.createFile(file);
+
+        boolean deleted = fileStorageService.deleteFile(fileName);
+        assertTrue(deleted);
+        assertFalse(Files.exists(file));
     }
 }

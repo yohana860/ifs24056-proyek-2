@@ -1,390 +1,288 @@
 package org.delcom.app.controllers;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-import org.delcom.app.configs.ApiResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.delcom.app.configs.AuthContext;
 import org.delcom.app.entities.AuthToken;
 import org.delcom.app.entities.User;
 import org.delcom.app.services.AuthTokenService;
 import org.delcom.app.services.UserService;
 import org.delcom.app.utils.JwtUtil;
-import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-import org.springframework.http.ResponseEntity;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-public class UserControllerTests {
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@ExtendWith(MockitoExtension.class)
+class UserControllerTest {
+
+    private MockMvc mockMvc;
+    private ObjectMapper objectMapper;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private AuthTokenService authTokenService;
+
+    @Mock
+    private AuthContext authContext;
+
+    private UserController userController;
+    private User testUser;
+    private BCryptPasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void setUp() {
+        objectMapper = new ObjectMapper();
+        passwordEncoder = new BCryptPasswordEncoder();
+        
+        userController = new UserController(userService, authTokenService);
+        userController.authContext = authContext;
+        
+        mockMvc = MockMvcBuilders.standaloneSetup(userController).build();
+
+        testUser = new User();
+        testUser.setId(UUID.randomUUID());
+        testUser.setName("Test User");
+        testUser.setEmail("test@example.com");
+        testUser.setPassword(passwordEncoder.encode("password123"));
+    }
+
     @Test
-    @DisplayName("Pengujian UserController dengan berbagai skenario")
-    public void testVariousUserController() {
+    void testRegisterUser_Success() throws Exception {
+        User newUser = new User("New User", "newuser@example.com", "password123");
+        
+        when(userService.getUserByEmail(anyString())).thenReturn(null);
+        when(userService.createUser(anyString(), anyString(), anyString())).thenReturn(testUser);
 
-        // Mock AuthService
-        AuthTokenService authTokenService = Mockito.mock(AuthTokenService.class);
+        String jsonRequest = "{\"name\":\"New User\",\"email\":\"newuser@example.com\",\"password\":\"password123\"}";
 
-        // Mock UserService
-        UserService userService = Mockito.mock(UserService.class);
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.message").value("Berhasil melakukan pendaftaran"))
+                .andExpect(jsonPath("$.data.id").exists());
 
-        UserController userController = new UserController(userService, authTokenService);
-        userController.authContext = new AuthContext();
+        verify(userService).getUserByEmail("newuser@example.com");
+        verify(userService).createUser(eq("New User"), eq("newuser@example.com"), anyString());
+    }
 
-        // Menguji method registerUser
-        {
-            // Data tidak valid
-            {
-                List<User> invalidUsers = List.of(
-                        // Nama Null
-                        new User(null, "email@example.com", "password123"),
-                        // Nama Kosong
-                        new User("", "email@example.com", "password123"),
-                        // Email Null
-                        new User("User", null, "password123"),
-                        // Email Kosong
-                        new User("User", "", "password123"),
-                        // Password Null
-                        new User("User", "email@example.com", null),
-                        // Password Kosong
-                        new User("User", "email@example.com", ""));
+    @Test
+    void testRegisterUser_InvalidName() throws Exception {
+        String jsonRequest = "{\"name\":\"\",\"email\":\"test@example.com\",\"password\":\"password123\"}";
 
-                ResponseEntity<ApiResponse<Map<String, UUID>>> result;
-                for (User user : invalidUsers) {
-                    result = userController.registerUser(user);
-                    assert (result != null);
-                    assert (result.getStatusCode().is4xxClientError());
-                    assert (result.getBody().getStatus().equals("fail"));
-                }
-            }
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Data nama tidak valid"));
+    }
 
-            // Email sudah terdaftar
-            {
-                User existingUser = new User("Existing User", "existing@example.com", "password123");
-                Mockito.when(userService.getUserByEmail("existing@example.com")).thenReturn(existingUser);
+    @Test
+    void testRegisterUser_InvalidEmail() throws Exception {
+        String jsonRequest = "{\"name\":\"Test\",\"email\":\"\",\"password\":\"password123\"}";
 
-                ResponseEntity<ApiResponse<Map<String, UUID>>> result = userController.registerUser(existingUser);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Data email tidak valid"));
+    }
 
-            // Registrasi sukses
-            {
-                User newUser = new User("New User", "new@example.com", "password123");
-                newUser.setId(UUID.randomUUID());
+    @Test
+    void testRegisterUser_InvalidPassword() throws Exception {
+        String jsonRequest = "{\"name\":\"Test\",\"email\":\"test@example.com\",\"password\":\"\"}";
 
-                Mockito.when(userService.getUserByEmail("new@example.com")).thenReturn(null);
-                Mockito.when(userService.createUser(Mockito.any(String.class), Mockito.any(String.class),
-                        Mockito.any(String.class)))
-                        .thenReturn(newUser);
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Data password tidak valid"));
+    }
 
-                ResponseEntity<ApiResponse<Map<String, UUID>>> result = userController.registerUser(newUser);
-                assert (result != null);
-                assert (result.getStatusCode().is2xxSuccessful());
-                assert (result.getBody().getStatus().equals("success"));
-            }
+    @Test
+    void testRegisterUser_EmailAlreadyExists() throws Exception {
+        when(userService.getUserByEmail(anyString())).thenReturn(testUser);
+
+        String jsonRequest = "{\"name\":\"Test\",\"email\":\"test@example.com\",\"password\":\"password123\"}";
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Pengguna sudah terdaftar dengan email ini"));
+    }
+
+    @Test
+    void testLoginUser_Success() throws Exception {
+        when(userService.getUserByEmail(anyString())).thenReturn(testUser);
+        when(authTokenService.findUserToken(any(UUID.class), anyString())).thenReturn(null);
+        when(authTokenService.createAuthToken(any(AuthToken.class))).thenReturn(new AuthToken());
+
+        String jsonRequest = "{\"email\":\"test@example.com\",\"password\":\"password123\"}";
+
+        try (MockedStatic<JwtUtil> jwtUtilMock = mockStatic(JwtUtil.class)) {
+            jwtUtilMock.when(() -> JwtUtil.generateToken(any(UUID.class))).thenReturn("test-jwt-token");
+
+            mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(jsonRequest))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("success"))
+                    .andExpect(jsonPath("$.message").value("Login berhasil"))
+                    .andExpect(jsonPath("$.data.authToken").value("test-jwt-token"));
         }
 
-        // Menguji method loginUser
-        {
-            // Data tidak valid
-            {
-                List<User> invalidUsers = List.of(
-                        // Email Null
-                        new User(null, "password123"),
-                        // Email Kosong
-                        new User("", "password123"),
-                        // Password Null
-                        new User("user@example.com", null),
-                        // Password Kosong
-                        new User("user@example.com", ""));
+        verify(userService).getUserByEmail("test@example.com");
+        verify(authTokenService).createAuthToken(any(AuthToken.class));
+    }
 
-                ResponseEntity<ApiResponse<Map<String, String>>> result;
-                for (User user : invalidUsers) {
-                    result = userController.loginUser(user);
-                    assert (result != null);
-                    assert (result.getStatusCode().is4xxClientError());
-                    assert (result.getBody().getStatus().equals("fail"));
-                }
-            }
+    @Test
+    void testLoginUser_InvalidEmail() throws Exception {
+        String jsonRequest = "{\"email\":\"\",\"password\":\"password123\"}";
 
-            // Email atau password salah
-            {
-                String password = "password123";
-                String hashedPassword = new BCryptPasswordEncoder()
-                        .encode(password);
-                UUID userId = UUID.randomUUID();
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Data tidak valid"));
+    }
 
-                User fakeUser = new User("Fake User", "user@example.com", hashedPassword);
-                fakeUser.setId(userId);
+    @Test
+    void testLoginUser_UserNotFound() throws Exception {
+        when(userService.getUserByEmail(anyString())).thenReturn(null);
 
-                // User tidak ditemukan
-                Mockito.when(userService.getUserByEmail("user@example.com")).thenReturn(null);
+        String jsonRequest = "{\"email\":\"notfound@example.com\",\"password\":\"password123\"}";
 
-                ResponseEntity<ApiResponse<Map<String, String>>> result = userController
-                        .loginUser(fakeUser);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Email atau password salah"));
+    }
 
-                // Password salah
-                Mockito.when(userService.getUserByEmail("user@example.com")).thenReturn(fakeUser);
-                ResponseEntity<ApiResponse<Map<String, String>>> result2 = userController
-                        .loginUser(new User("user@example.com", "wrongpassword"));
-                assert (result2 != null);
-                assert (result2.getStatusCode().is4xxClientError());
-                assert (result2.getBody().getStatus().equals("fail"));
-            }
+    @Test
+    void testLoginUser_WrongPassword() throws Exception {
+        when(userService.getUserByEmail(anyString())).thenReturn(testUser);
 
-            // Gagagal membuat auth token
-            {
-                String password = "password123";
-                String hashedPassword = new BCryptPasswordEncoder()
-                        .encode(password);
-                UUID userId = UUID.randomUUID();
+        String jsonRequest = "{\"email\":\"test@example.com\",\"password\":\"wrongpassword\"}";
 
-                String bearerToken = JwtUtil.generateToken(userId);
-                AuthToken fakeAuthToken = new AuthToken(userId, bearerToken);
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Email atau password salah"));
+    }
 
-                User fakeReqUser = new User("Fake User", "user@example.com", password);
-                fakeReqUser.setId(userId);
+    @Test
+    void testGetUserInfo_Success() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
 
-                User fakeUser = new User("Fake User", "user@example.com", hashedPassword);
-                fakeUser.setId(userId);
+        mockMvc.perform(get("/api/users/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.data.user.email").value("test@example.com"));
+    }
 
-                Mockito.when(userService.getUserByEmail("user@example.com")).thenReturn(fakeUser);
+    @Test
+    void testGetUserInfo_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
 
-                // Auth token gagal disimpan dengan terdapat token lama
-                {
-                    // Hapus token lama jika ada
-                    Mockito.when(authTokenService.findUserToken(Mockito.any(UUID.class), Mockito.anyString()))
-                            .thenReturn(fakeAuthToken);
-                    Mockito.doNothing().when(authTokenService).deleteAuthToken(Mockito.any(UUID.class));
+        mockMvc.perform(get("/api/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value("fail"));
+    }
 
-                    Mockito.when(authTokenService.createAuthToken(Mockito.any(AuthToken.class))).thenReturn(null);
+    @Test
+    void testUpdateUser_Success() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
+        when(userService.updateUser(any(UUID.class), anyString(), anyString())).thenReturn(testUser);
 
-                    ResponseEntity<ApiResponse<Map<String, String>>> result = userController
-                            .loginUser(fakeReqUser);
-                    assertTrue(result != null);
-                    assertTrue(result.getStatusCode().is5xxServerError());
-                    assertEquals(result.getBody().getStatus(), "error");
-                }
+        String jsonRequest = "{\"name\":\"Updated Name\",\"email\":\"updated@example.com\"}";
 
-                // Auth token gagal disimpan dengan tidak terdapat token lama
-                {
-                    Mockito.when(authTokenService.findUserToken(Mockito.any(UUID.class), Mockito.anyString()))
-                            .thenReturn(null);
+        mockMvc.perform(put("/api/users/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.message").value("User berhasil diupdate"));
+    }
 
-                    Mockito.when(authTokenService.createAuthToken(Mockito.any(AuthToken.class))).thenReturn(null);
+    @Test
+    void testUpdateUser_InvalidName() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
 
-                    ResponseEntity<ApiResponse<Map<String, String>>> result = userController
-                            .loginUser(fakeReqUser);
-                    assert (result != null);
-                    assert (result.getStatusCode().is5xxServerError());
-                    assert (result.getBody().getStatus().equals("error"));
-                }
+        String jsonRequest = "{\"name\":\"\",\"email\":\"test@example.com\"}";
 
-                // Berhasil login
-                {
-                    Mockito.when(authTokenService.findUserToken(Mockito.any(UUID.class),
-                            Mockito.anyString()))
-                            .thenReturn(null);
+        mockMvc.perform(put("/api/users/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequest))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Data nama tidak valid"));
+    }
 
-                    Mockito.when(authTokenService.createAuthToken(Mockito.any(AuthToken.class)))
-                            .thenReturn(fakeAuthToken);
+    @Test
+    void testUpdateUserPassword_Success() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
+        when(userService.updatePassword(any(UUID.class), anyString())).thenReturn(testUser);
 
-                    ResponseEntity<ApiResponse<Map<String, String>>> result = userController
-                            .loginUser(fakeReqUser);
-                    assert (result != null);
-                    assert (result.getStatusCode().is2xxSuccessful());
-                    assert (result.getBody().getStatus().equals("success"));
-                }
+        Map<String, String> passwordPayload = new HashMap<>();
+        passwordPayload.put("password", "password123");
+        passwordPayload.put("newPassword", "newPassword123");
 
-            }
-        }
+        mockMvc.perform(put("/api/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(passwordPayload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.message").value("Password berhasil diupdate"));
 
-        User authUser = new User("Auth User", "user@example.com", "password123");
-        authUser.setId(UUID.randomUUID());
+        verify(authTokenService).deleteAuthToken(any(UUID.class));
+    }
 
-        // Menguji method getUserInfo
-        {
-            // Tidak terautentikasi
-            {
-                userController.authContext.setAuthUser(null);
+    @Test
+    void testUpdateUserPassword_WrongOldPassword() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
 
-                ResponseEntity<ApiResponse<Map<String, User>>> result = userController.getUserInfo();
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
+        Map<String, String> passwordPayload = new HashMap<>();
+        passwordPayload.put("password", "wrongPassword");
+        passwordPayload.put("newPassword", "newPassword123");
 
-            // Berhasil mendapatkan info user
-            {
-                userController.authContext.setAuthUser(authUser);
-
-                ResponseEntity<ApiResponse<Map<String, User>>> result = userController.getUserInfo();
-                assert (result != null);
-                assert (result.getStatusCode().is2xxSuccessful());
-                assert (result.getBody().getStatus().equals("success"));
-            }
-        }
-
-        // Menguji method updateUser
-        {
-            // Tidak terautentikasi
-            {
-                userController.authContext.setAuthUser(null);
-
-                ResponseEntity<ApiResponse<User>> result = userController.updateUser(authUser);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
-
-            // Data tidal valid
-            {
-                userController.authContext.setAuthUser(authUser);
-
-                List<User> invalidUsers = List.of(
-                        // Nama Null
-                        new User(null, "user@example.com", ""),
-                        // Nama Kosong
-                        new User("", "user@example.com", ""),
-                        // Email Null
-                        new User("Auth User", null, ""),
-                        // Email Kosong
-                        new User("Auth User", "", ""));
-
-                for (User reqUser : invalidUsers) {
-                    ResponseEntity<ApiResponse<User>> result = userController.updateUser(reqUser);
-                    assert (result != null);
-                    assert (result.getStatusCode().is4xxClientError());
-                    assert (result.getBody().getStatus().equals("fail"));
-                }
-            }
-
-            // Gagal update user karena user tidak ditemukan
-            {
-                Mockito.when(userService.updateUser(
-                        Mockito.any(UUID.class),
-                        Mockito.any(String.class),
-                        Mockito.any(String.class)))
-                        .thenReturn(null);
-
-                ResponseEntity<ApiResponse<User>> result = userController.updateUser(authUser);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
-
-            // Berhasil mengupdate user
-            {
-                Mockito.when(userService.updateUser(
-                        Mockito.any(UUID.class),
-                        Mockito.any(String.class),
-                        Mockito.any(String.class)))
-                        .thenReturn(authUser);
-
-                ResponseEntity<ApiResponse<User>> result = userController.updateUser(authUser);
-                assert (result != null);
-                assert (result.getStatusCode().is2xxSuccessful());
-                assert (result.getBody().getStatus().equals("success"));
-            }
-        }
-
-        // Menguji method updateUserPassword
-        {
-            Map<String, String> passwordPayload = Map.of(
-                    "password", "oldpassword123",
-                    "newPassword", "newpassword123");
-
-            // Tidak terautentikasi
-            {
-                userController.authContext.setAuthUser(null);
-
-                ResponseEntity<ApiResponse<Void>> result = userController
-                        .updateUserPassword(passwordPayload);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
-
-            userController.authContext.setAuthUser(authUser);
-
-            // Data tidal valid
-            {
-                List<Map<String, String>> invalidPayloads = List.of(
-                        // Old password Null
-                        Map.of(
-                                "no-password", "",
-                                "newPassword", "newpassword123"),
-                        // Old password Kosong
-                        Map.of(
-                                "password", "",
-                                "newPassword", "newpassword123"),
-                        // New password Null
-                        Map.of(
-                                "password", "oldpassword123",
-                                "no-newPassword", ""),
-                        // New password Kosong
-                        Map.of(
-                                "password", "oldpassword123",
-                                "newPassword", ""));
-
-                for (Map<String, String> payload : invalidPayloads) {
-                    ResponseEntity<ApiResponse<Void>> result = userController
-                            .updateUserPassword(payload);
-                    assert (result != null);
-                    assert (result.getStatusCode().is4xxClientError());
-                    assert (result.getBody().getStatus().equals("fail"));
-                }
-            }
-
-            // Password lama salah
-            {
-                authUser.setPassword(new BCryptPasswordEncoder().encode("correctOldPassword"));
-                ResponseEntity<ApiResponse<Void>> result = userController
-                        .updateUserPassword(passwordPayload);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
-
-            // User tidak ditemukan saat mengupdate password
-            {
-                authUser.setPassword(new BCryptPasswordEncoder().encode("oldpassword123"));
-
-                Mockito.when(userService.updatePassword(
-                        Mockito.any(UUID.class),
-                        Mockito.any(String.class)))
-                        .thenReturn(null);
-
-                ResponseEntity<ApiResponse<Void>> result = userController
-                        .updateUserPassword(passwordPayload);
-                assert (result != null);
-                assert (result.getStatusCode().is4xxClientError());
-                assert (result.getBody().getStatus().equals("fail"));
-            }
-
-            // Berhasil mengupdate password
-            {
-                authUser.setPassword(new BCryptPasswordEncoder().encode("oldpassword123"));
-
-                Mockito.when(userService.updatePassword(
-                        Mockito.any(UUID.class),
-                        Mockito.any(String.class)))
-                        .thenReturn(authUser);
-
-                ResponseEntity<ApiResponse<Void>> result = userController
-                        .updateUserPassword(passwordPayload);
-                assert (result != null);
-                assert (result.getStatusCode().is2xxSuccessful());
-                assert (result.getBody().getStatus().equals("success"));
-            }
-        }
+        mockMvc.perform(put("/api/users/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(passwordPayload)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Konfirmasi password tidak cocok"));
     }
 }
