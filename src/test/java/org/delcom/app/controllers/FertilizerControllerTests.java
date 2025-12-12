@@ -1,7 +1,5 @@
 package org.delcom.app.controllers;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import org.delcom.app.configs.AuthContext;
 import org.delcom.app.entities.Fertilizer;
 import org.delcom.app.entities.User;
@@ -19,11 +17,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -32,30 +29,18 @@ class FertilizerControllerTest {
 
     private MockMvc mockMvc;
 
-    private ObjectMapper objectMapper;
-
-    @Mock
-    private FertilizerService fertilizerService;
-
-    @Mock
-    private FileStorageService fileStorageService;
-
-    @Mock
-    private AuthContext authContext;
+    @Mock private FertilizerService fertilizerService;
+    @Mock private FileStorageService fileStorageService;
+    @Mock private AuthContext authContext;
 
     private FertilizerController fertilizerController;
-
     private User testUser;
     private Fertilizer testFertilizer;
 
     @BeforeEach
     void setUp() {
-        // Setup ObjectMapper - tidak perlu config khusus untuk test ini
-        objectMapper = new ObjectMapper();
-
         fertilizerController = new FertilizerController(fertilizerService, fileStorageService);
         fertilizerController.authContext = authContext;
-
         mockMvc = MockMvcBuilders.standaloneSetup(fertilizerController).build();
 
         testUser = new User();
@@ -73,250 +58,420 @@ class FertilizerControllerTest {
         testFertilizer.setExpiryDate(LocalDate.now().plusMonths(6));
         testFertilizer.setDescription("Pupuk untuk tanaman padi");
 
-        // Gunakan lenient() untuk mock yang tidak selalu digunakan
         lenient().when(authContext.isAuthenticated()).thenReturn(true);
         lenient().when(authContext.getAuthUser()).thenReturn(testUser);
     }
 
+    // ==================== CREATE TESTS ====================
+    
     @Test
-    void testCreateFertilizer_Success() throws Exception {
-        MockMultipartFile imageFile = new MockMultipartFile(
-                "imageFile",
-                "test.jpg",
-                "image/jpeg",
-                "test image content".getBytes()
-        );
+    void testCreate_Success_WithImage() throws Exception {
+        MockMultipartFile img = new MockMultipartFile("imageFile", "t.jpg", "image/jpeg", "img".getBytes());
+        when(fertilizerService.createFertilizer(any(), anyString(), anyString(), anyInt(), anyDouble(), anyString(), any(), anyString())).thenReturn(testFertilizer);
+        when(fileStorageService.storeFile(any(), any())).thenReturn("t.jpg");
 
-        lenient().when(fertilizerService.createFertilizer(
-                any(UUID.class), anyString(), anyString(), anyInt(),
-                anyDouble(), anyString(), any(LocalDate.class), anyString()
-        )).thenReturn(testFertilizer);
-
-        lenient().when(fileStorageService.storeFile(any(), any())).thenReturn("test.jpg");
-
-        mockMvc.perform(multipart("/api/fertilizers")
-                        .file(imageFile)
-                        .param("name", "Pupuk Urea")
-                        .param("type", "Organik")
-                        .param("stock", "100")
-                        .param("price", "50000")
-                        .param("supplier", "PT Pertani")
-                        .param("expiryDate", "2025-06-11")
-                        .param("description", "Pupuk untuk tanaman padi"))
+        mockMvc.perform(multipart("/api/fertilizers").file(img)
+                .param("name", "Urea").param("type", "Org").param("stock", "100")
+                .param("price", "50000").param("supplier", "PT").param("expiryDate", "2025-06-11")
+                .param("description", "Desc"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.message").value("Fertilizer berhasil dibuat"));
+                .andExpect(jsonPath("$.status").value("success"));
+
+        verify(fileStorageService).storeFile(any(), any());
+        verify(fertilizerService).updateImage(any(), anyString());
     }
 
     @Test
-    void testCreateFertilizer_InvalidName() throws Exception {
+    void testCreate_Success_NoImage() throws Exception {
+        when(fertilizerService.createFertilizer(any(), anyString(), anyString(), anyInt(), anyDouble(), anyString(), any(), anyString())).thenReturn(testFertilizer);
+
         mockMvc.perform(multipart("/api/fertilizers")
-                        .param("name", "")
-                        .param("type", "Organik")
-                        .param("stock", "100")
-                        .param("price", "50000")
-                        .param("supplier", "PT Pertani")
-                        .param("expiryDate", "2025-06-11")
-                        .param("description", "Pupuk untuk tanaman padi"))
+                .param("name", "Urea").param("type", "Org").param("stock", "100")
+                .param("price", "50000").param("supplier", "PT").param("expiryDate", "2025-06-11")
+                .param("description", "Desc"))
+                .andExpect(status().isOk());
+
+        verify(fileStorageService, never()).storeFile(any(), any());
+    }
+
+    @Test
+    void testCreate_Success_EmptyImage() throws Exception {
+        MockMultipartFile empty = new MockMultipartFile("imageFile", "t.jpg", "image/jpeg", new byte[0]);
+        when(fertilizerService.createFertilizer(any(), anyString(), anyString(), anyInt(), anyDouble(), anyString(), any(), anyString())).thenReturn(testFertilizer);
+
+        mockMvc.perform(multipart("/api/fertilizers").file(empty)
+                .param("name", "Urea").param("type", "Org").param("stock", "100")
+                .param("price", "50000").param("supplier", "PT").param("expiryDate", "2025-06-11")
+                .param("description", "Desc"))
+                .andExpect(status().isOk());
+
+        verify(fileStorageService, never()).storeFile(any(), any());
+    }
+
+    @Test
+    void testCreate_InvalidName_Empty() throws Exception {
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "").param("type", "Org").param("stock", "100").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
                 .andExpect(jsonPath("$.message").value("Nama pupuk tidak valid"));
     }
 
     @Test
-    void testCreateFertilizer_InvalidStock() throws Exception {
+    void testCreate_InvalidType_Empty() throws Exception {
         mockMvc.perform(multipart("/api/fertilizers")
-                        .param("name", "Pupuk Urea")
-                        .param("type", "Organik")
-                        .param("stock", "-1")
-                        .param("price", "50000")
-                        .param("supplier", "PT Pertani")
-                        .param("expiryDate", "2025-06-11")
-                        .param("description", "Pupuk untuk tanaman padi"))
+                .param("name", "U").param("type", "").param("stock", "100").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
+                .andExpect(jsonPath("$.message").value("Tipe pupuk tidak valid"));
+    }
+
+    @Test
+    void testCreate_InvalidStock_Negative() throws Exception {
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "-1").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Stok tidak valid"));
     }
 
     @Test
-    void testCreateFertilizer_Unauthenticated() throws Exception {
-        lenient().when(authContext.isAuthenticated()).thenReturn(false);
-
+    void testCreate_InvalidPrice_Zero() throws Exception {
         mockMvc.perform(multipart("/api/fertilizers")
-                        .param("name", "Pupuk Urea")
-                        .param("type", "Organik")
-                        .param("stock", "100")
-                        .param("price", "50000")
-                        .param("supplier", "PT Pertani")
-                        .param("expiryDate", "2025-06-11")
-                        .param("description", "Pupuk untuk tanaman padi"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("User tidak terautentikasi"));
-    }
-
-    @Test
-    void testGetAllFertilizers_Success() throws Exception {
-        List<Fertilizer> fertilizers = Arrays.asList(testFertilizer);
-        lenient().when(fertilizerService.getAllFertilizers(any(UUID.class), isNull())).thenReturn(fertilizers);
-
-        mockMvc.perform(get("/api/fertilizers"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.message").value("Daftar fertilizer berhasil diambil"))
-                .andExpect(jsonPath("$.data.fertilizers").isArray());
-    }
-
-    @Test
-    void testGetAllFertilizers_WithSearch() throws Exception {
-        List<Fertilizer> fertilizers = Arrays.asList(testFertilizer);
-        lenient().when(fertilizerService.getAllFertilizers(any(UUID.class), eq("Urea"))).thenReturn(fertilizers);
-
-        mockMvc.perform(get("/api/fertilizers")
-                        .param("search", "Urea"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.data.fertilizers").isArray());
-    }
-
-    @Test
-    void testGetFertilizerById_Success() throws Exception {
-        UUID id = testFertilizer.getId();
-        lenient().when(fertilizerService.getFertilizerById(any(UUID.class), eq(id))).thenReturn(testFertilizer);
-
-        mockMvc.perform(get("/api/fertilizers/{id}", id))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.data.fertilizer.name").value("Pupuk Urea"));
-    }
-
-    @Test
-    void testGetFertilizerById_NotFound() throws Exception {
-        UUID id = UUID.randomUUID();
-        lenient().when(fertilizerService.getFertilizerById(any(UUID.class), eq(id))).thenReturn(null);
-
-        mockMvc.perform(get("/api/fertilizers/{id}", id))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Fertilizer tidak ditemukan"));
-    }
-
-    @Test
-    void testUpdateFertilizer_Success() throws Exception {
-        UUID id = testFertilizer.getId();
-        lenient().when(fertilizerService.updateFertilizer(
-                any(UUID.class), eq(id), anyString(), anyString(), anyInt(),
-                anyDouble(), anyString(), any(LocalDate.class), anyString()
-        )).thenReturn(testFertilizer);
-
-        // Gunakan Map untuk request body tanpa serialize Fertilizer object
-        String jsonRequest = String.format(
-            "{\"name\":\"%s\",\"type\":\"%s\",\"stock\":%d,\"price\":%f,\"supplier\":\"%s\",\"expiryDate\":\"%s\",\"description\":\"%s\"}",
-            testFertilizer.getName(),
-            testFertilizer.getType(),
-            testFertilizer.getStock(),
-            testFertilizer.getPrice(),
-            testFertilizer.getSupplier(),
-            testFertilizer.getExpiryDate().toString(),
-            testFertilizer.getDescription()
-        );
-
-        mockMvc.perform(put("/api/fertilizers/{id}", id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.message").value("Fertilizer berhasil diperbarui"));
-    }
-
-    @Test
-    void testUpdateFertilizer_InvalidPrice() throws Exception {
-        UUID id = testFertilizer.getId();
-        
-        // Buat JSON manual dengan price invalid
-        String jsonRequest = String.format(
-            "{\"name\":\"%s\",\"type\":\"%s\",\"stock\":%d,\"price\":%f,\"supplier\":\"%s\",\"expiryDate\":\"%s\",\"description\":\"%s\"}",
-            testFertilizer.getName(),
-            testFertilizer.getType(),
-            testFertilizer.getStock(),
-            -100.0, // Invalid price
-            testFertilizer.getSupplier(),
-            testFertilizer.getExpiryDate().toString(),
-            testFertilizer.getDescription()
-        );
-
-        mockMvc.perform(put("/api/fertilizers/{id}", id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "0")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
                 .andExpect(jsonPath("$.message").value("Harga tidak valid"));
     }
 
     @Test
-    void testUpdateFertilizer_NotFound() throws Exception {
+    void testCreate_InvalidPrice_Negative() throws Exception {
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "-100")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Harga tidak valid"));
+    }
+
+    @Test
+    void testCreate_InvalidSupplier_Empty() throws Exception {
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "50000")
+                .param("supplier", "").param("expiryDate", "2025-06-11").param("description", "Desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Supplier tidak valid"));
+    }
+
+    @Test
+    void testCreate_InvalidExpiryDate_Empty() throws Exception {
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "").param("description", "Desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tanggal kadaluarsa tidak valid"));
+    }
+
+    @Test
+    void testCreate_InvalidDescription_Empty() throws Exception {
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Deskripsi tidak valid"));
+    }
+
+    @Test
+    void testCreate_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("User tidak terautentikasi"));
+    }
+
+    @Test
+    void testCreate_Exception() throws Exception {
+        when(fertilizerService.createFertilizer(any(), anyString(), anyString(), anyInt(), anyDouble(), anyString(), any(), anyString()))
+                .thenThrow(new RuntimeException("DB error"));
+
+        mockMvc.perform(multipart("/api/fertilizers")
+                .param("name", "U").param("type", "O").param("stock", "100").param("price", "50000")
+                .param("supplier", "PT").param("expiryDate", "2025-06-11").param("description", "Desc"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Error: DB error"));
+    }
+
+    // ==================== GET ALL TESTS ====================
+    
+    @Test
+    void testGetAll_Success() throws Exception {
+        when(fertilizerService.getAllFertilizers(any(), isNull())).thenReturn(Arrays.asList(testFertilizer));
+
+        mockMvc.perform(get("/api/fertilizers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"));
+    }
+
+    @Test
+    void testGetAll_WithSearch() throws Exception {
+        when(fertilizerService.getAllFertilizers(any(), eq("Urea"))).thenReturn(Arrays.asList(testFertilizer));
+
+        mockMvc.perform(get("/api/fertilizers").param("search", "Urea"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testGetAll_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+
+        mockMvc.perform(get("/api/fertilizers"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ==================== GET BY ID TESTS ====================
+    
+    @Test
+    void testGetById_Success() throws Exception {
         UUID id = testFertilizer.getId();
-        
-        lenient().when(fertilizerService.updateFertilizer(
-                any(UUID.class), eq(id), anyString(), anyString(), anyInt(),
-                anyDouble(), anyString(), any(LocalDate.class), anyString()
-        )).thenReturn(null);
+        when(fertilizerService.getFertilizerById(any(), eq(id))).thenReturn(testFertilizer);
 
-        // Buat JSON manual
-        String jsonRequest = String.format(
-            "{\"name\":\"%s\",\"type\":\"%s\",\"stock\":%d,\"price\":%f,\"supplier\":\"%s\",\"expiryDate\":\"%s\",\"description\":\"%s\"}",
-            testFertilizer.getName(),
-            testFertilizer.getType(),
-            testFertilizer.getStock(),
-            testFertilizer.getPrice(),
-            testFertilizer.getSupplier(),
-            testFertilizer.getExpiryDate().toString(),
-            testFertilizer.getDescription()
-        );
+        mockMvc.perform(get("/api/fertilizers/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fertilizer.name").value("Pupuk Urea"));
+    }
 
-        mockMvc.perform(put("/api/fertilizers/{id}", id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
+    @Test
+    void testGetById_NotFound() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(fertilizerService.getFertilizerById(any(), eq(id))).thenReturn(null);
+
+        mockMvc.perform(get("/api/fertilizers/{id}", id))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value("fail"))
                 .andExpect(jsonPath("$.message").value("Fertilizer tidak ditemukan"));
     }
 
     @Test
-    void testDeleteFertilizer_Success() throws Exception {
+    void testGetById_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+
+        mockMvc.perform(get("/api/fertilizers/{id}", UUID.randomUUID()))
+                .andExpect(status().isForbidden());
+    }
+
+    // ==================== UPDATE TESTS ====================
+    
+    @Test
+    void testUpdate_Success() throws Exception {
         UUID id = testFertilizer.getId();
-        lenient().when(fertilizerService.deleteFertilizer(any(UUID.class), eq(id))).thenReturn(true);
+        when(fertilizerService.updateFertilizer(any(), eq(id), anyString(), anyString(), anyInt(), anyDouble(), anyString(), any(), anyString()))
+                .thenReturn(testFertilizer);
+
+        String json = "{\"name\":\"Urea\",\"type\":\"Org\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", id).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Fertilizer berhasil diperbarui"));
+    }
+
+    @Test
+    void testUpdate_InvalidName_Null() throws Exception {
+        String json = "{\"type\":\"Org\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Nama pupuk tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidName_Empty() throws Exception {
+        String json = "{\"name\":\"\",\"type\":\"Org\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Nama pupuk tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidType_Null() throws Exception {
+        String json = "{\"name\":\"U\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tipe pupuk tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidType_Empty() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tipe pupuk tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidStock_Null() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Stok tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidStock_Negative() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":-1,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Stok tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidPrice_Null() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Harga tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidPrice_Zero() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":0.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Harga tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidPrice_Negative() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":-100.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Harga tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidSupplier_Null() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Supplier tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidSupplier_Empty() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"supplier\":\"\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Supplier tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidExpiryDate_Null() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Tanggal kadaluarsa tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidDescription_Null() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Deskripsi tidak valid"));
+    }
+
+    @Test
+    void testUpdate_InvalidDescription_Empty() throws Exception {
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Deskripsi tidak valid"));
+    }
+
+    @Test
+    void testUpdate_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testUpdate_NotFound() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(fertilizerService.updateFertilizer(any(), eq(id), anyString(), anyString(), anyInt(), anyDouble(), anyString(), any(), anyString()))
+                .thenReturn(null);
+        String json = "{\"name\":\"U\",\"type\":\"O\",\"stock\":100,\"price\":50000.0,\"supplier\":\"PT\",\"expiryDate\":\"2025-06-11\",\"description\":\"Desc\"}";
+
+        mockMvc.perform(put("/api/fertilizers/{id}", id).contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Fertilizer tidak ditemukan"));
+    }
+
+    // ==================== DELETE TESTS ====================
+    
+    @Test
+    void testDelete_Success() throws Exception {
+        UUID id = testFertilizer.getId();
+        when(fertilizerService.deleteFertilizer(any(), eq(id))).thenReturn(true);
 
         mockMvc.perform(delete("/api/fertilizers/{id}", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
                 .andExpect(jsonPath("$.message").value("Fertilizer berhasil dihapus"));
     }
 
     @Test
-    void testDeleteFertilizer_NotFound() throws Exception {
+    void testDelete_NotFound() throws Exception {
         UUID id = UUID.randomUUID();
-        lenient().when(fertilizerService.deleteFertilizer(any(UUID.class), eq(id))).thenReturn(false);
+        when(fertilizerService.deleteFertilizer(any(), eq(id))).thenReturn(false);
 
         mockMvc.perform(delete("/api/fertilizers/{id}", id))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value("fail"))
                 .andExpect(jsonPath("$.message").value("Fertilizer tidak ditemukan"));
     }
 
     @Test
-    void testGetStatistics_Success() throws Exception {
-        lenient().when(fertilizerService.getTotalStockValue(any(UUID.class))).thenReturn(5000000.0);
-        lenient().when(fertilizerService.getTotalStock(any(UUID.class))).thenReturn(1000L);
-        lenient().when(fertilizerService.getLowStockFertilizers(any(UUID.class))).thenReturn(Arrays.asList());
-        lenient().when(fertilizerService.getExpiringSoonFertilizers(any(UUID.class))).thenReturn(Arrays.asList());
+    void testDelete_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+
+        mockMvc.perform(delete("/api/fertilizers/{id}", UUID.randomUUID()))
+                .andExpect(status().isForbidden());
+    }
+
+    // ==================== STATISTICS TESTS ====================
+    
+    @Test
+    void testGetStats_Success() throws Exception {
+        when(fertilizerService.getTotalStockValue(any())).thenReturn(5000000.0);
+        when(fertilizerService.getTotalStock(any())).thenReturn(1000L);
+        when(fertilizerService.getLowStockFertilizers(any())).thenReturn(Arrays.asList());
+        when(fertilizerService.getExpiringSoonFertilizers(any())).thenReturn(Arrays.asList());
 
         mockMvc.perform(get("/api/fertilizers/stats"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
                 .andExpect(jsonPath("$.data.totalValue").value(5000000.0))
-                .andExpect(jsonPath("$.data.totalStock").value(1000))
-                .andExpect(jsonPath("$.data.lowStockCount").value(0))
-                .andExpect(jsonPath("$.data.expiringSoonCount").value(0));
+                .andExpect(jsonPath("$.data.totalStock").value(1000));
+    }
+
+    @Test
+    void testGetStats_Unauthenticated() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+
+        mockMvc.perform(get("/api/fertilizers/stats"))
+                .andExpect(status().isForbidden());
     }
 }

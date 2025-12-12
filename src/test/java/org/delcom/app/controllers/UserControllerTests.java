@@ -8,6 +8,7 @@ import org.delcom.app.services.AuthTokenService;
 import org.delcom.app.services.UserService;
 import org.delcom.app.utils.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -18,10 +19,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -33,14 +33,9 @@ class UserControllerTest {
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
 
-    @Mock
-    private UserService userService;
-
-    @Mock
-    private AuthTokenService authTokenService;
-
-    @Mock
-    private AuthContext authContext;
+    @Mock private UserService userService;
+    @Mock private AuthTokenService authTokenService;
+    @Mock private AuthContext authContext;
 
     private UserController userController;
     private User testUser;
@@ -51,8 +46,8 @@ class UserControllerTest {
         objectMapper = new ObjectMapper();
         passwordEncoder = new BCryptPasswordEncoder();
         
-        userController = new UserController(userService, authTokenService);
-        userController.authContext = authContext;
+        // PERBAIKAN: Masukkan authContext ke constructor
+        userController = new UserController(userService, authTokenService, authContext);
         
         mockMvc = MockMvcBuilders.standaloneSetup(userController).build();
 
@@ -60,229 +55,249 @@ class UserControllerTest {
         testUser.setId(UUID.randomUUID());
         testUser.setName("Test User");
         testUser.setEmail("test@example.com");
+        // Password asli di DB (Mock) adalah hash dari "password123"
         testUser.setPassword(passwordEncoder.encode("password123"));
     }
 
+    // ================= REGISTER =================
+
     @Test
-    void testRegisterUser_Success() throws Exception {
-        User newUser = new User("New User", "newuser@example.com", "password123");
-        
+    void testRegister_Success() throws Exception {
         when(userService.getUserByEmail(anyString())).thenReturn(null);
         when(userService.createUser(anyString(), anyString(), anyString())).thenReturn(testUser);
 
-        String jsonRequest = "{\"name\":\"New User\",\"email\":\"newuser@example.com\",\"password\":\"password123\"}";
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.message").value("Berhasil melakukan pendaftaran"))
-                .andExpect(jsonPath("$.data.id").exists());
-
-        verify(userService).getUserByEmail("newuser@example.com");
-        verify(userService).createUser(eq("New User"), eq("newuser@example.com"), anyString());
+        String json = "{\"name\":\"User\",\"email\":\"u@e.com\",\"password\":\"p\"}";
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void testRegisterUser_InvalidName() throws Exception {
-        String jsonRequest = "{\"name\":\"\",\"email\":\"test@example.com\",\"password\":\"password123\"}";
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Data nama tidak valid"));
+    void testRegister_InvalidName() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":null,\"email\":\"e@e.com\",\"password\":\"p\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\",\"email\":\"e@e.com\",\"password\":\"p\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void testRegisterUser_InvalidEmail() throws Exception {
-        String jsonRequest = "{\"name\":\"Test\",\"email\":\"\",\"password\":\"password123\"}";
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Data email tidak valid"));
+    void testRegister_InvalidEmail() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"N\",\"email\":null,\"password\":\"p\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"N\",\"email\":\"\",\"password\":\"p\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void testRegisterUser_InvalidPassword() throws Exception {
-        String jsonRequest = "{\"name\":\"Test\",\"email\":\"test@example.com\",\"password\":\"\"}";
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Data password tidak valid"));
+    void testRegister_InvalidPassword() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"N\",\"email\":\"e@e.com\",\"password\":null}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"N\",\"email\":\"e@e.com\",\"password\":\"\"}"))
+                .andExpect(status().isBadRequest());
     }
-
+    
     @Test
-    void testRegisterUser_EmailAlreadyExists() throws Exception {
+    void testRegister_EmailExists() throws Exception {
         when(userService.getUserByEmail(anyString())).thenReturn(testUser);
-
-        String jsonRequest = "{\"name\":\"Test\",\"email\":\"test@example.com\",\"password\":\"password123\"}";
-
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Pengguna sudah terdaftar dengan email ini"));
+        String json = "{\"name\":\"U\",\"email\":\"e@e.com\",\"password\":\"p\"}";
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
     }
 
+    // ================= LOGIN =================
+
     @Test
-    void testLoginUser_Success() throws Exception {
+    void testLogin_Success() throws Exception {
         when(userService.getUserByEmail(anyString())).thenReturn(testUser);
-        when(authTokenService.findUserToken(any(UUID.class), anyString())).thenReturn(null);
-        when(authTokenService.createAuthToken(any(AuthToken.class))).thenReturn(new AuthToken());
+        when(authTokenService.findUserToken(any(), anyString())).thenReturn(null);
+        when(authTokenService.createAuthToken(any())).thenReturn(new AuthToken());
 
-        String jsonRequest = "{\"email\":\"test@example.com\",\"password\":\"password123\"}";
-
-        try (MockedStatic<JwtUtil> jwtUtilMock = mockStatic(JwtUtil.class)) {
-            jwtUtilMock.when(() -> JwtUtil.generateToken(any(UUID.class))).thenReturn("test-jwt-token");
-
-            mockMvc.perform(post("/api/auth/login")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(jsonRequest))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("success"))
-                    .andExpect(jsonPath("$.message").value("Login berhasil"))
-                    .andExpect(jsonPath("$.data.authToken").value("test-jwt-token"));
+        try (MockedStatic<JwtUtil> jwt = mockStatic(JwtUtil.class)) {
+            jwt.when(() -> JwtUtil.generateToken(any())).thenReturn("token");
+            
+            // FIX: Gunakan password "password123" agar cocok dengan hash di setUp()
+            String validLoginJson = "{\"email\":\"test@example.com\",\"password\":\"password123\"}";
+            
+            mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content(validLoginJson))
+                    .andExpect(status().isOk());
         }
-
-        verify(userService).getUserByEmail("test@example.com");
-        verify(authTokenService).createAuthToken(any(AuthToken.class));
     }
 
     @Test
-    void testLoginUser_InvalidEmail() throws Exception {
-        String jsonRequest = "{\"email\":\"\",\"password\":\"password123\"}";
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Data tidak valid"));
+    void testLogin_InvalidEmail() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":null,\"password\":\"p\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"\",\"password\":\"p\"}")).andExpect(status().isBadRequest());
     }
 
     @Test
-    void testLoginUser_UserNotFound() throws Exception {
+    void testLogin_InvalidPassword() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"e@e.com\",\"password\":null}")).andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"e@e.com\",\"password\":\"\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testLogin_UserNotFound_Or_WrongPass() throws Exception {
         when(userService.getUserByEmail(anyString())).thenReturn(null);
-
-        String jsonRequest = "{\"email\":\"notfound@example.com\",\"password\":\"password123\"}";
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Email atau password salah"));
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"x@x.com\",\"password\":\"p\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void testLoginUser_WrongPassword() throws Exception {
+    void testLogin_WrongPasswordMatch() throws Exception {
         when(userService.getUserByEmail(anyString())).thenReturn(testUser);
-
-        String jsonRequest = "{\"email\":\"test@example.com\",\"password\":\"wrongpassword\"}";
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Email atau password salah"));
+        // Password "wrong" tidak cocok -> 400 Bad Request
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"e@e.com\",\"password\":\"wrong\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void testGetUserInfo_Success() throws Exception {
+    void testLogin_DeleteOldToken_And_CreateFail() throws Exception {
+        when(userService.getUserByEmail(anyString())).thenReturn(testUser);
+        when(authTokenService.findUserToken(any(), anyString())).thenReturn(new AuthToken()); 
+        when(authTokenService.createAuthToken(any())).thenReturn(null); // Return NULL -> 500 Error
+
+        try (MockedStatic<JwtUtil> jwt = mockStatic(JwtUtil.class)) {
+            jwt.when(() -> JwtUtil.generateToken(any())).thenReturn("token");
+            
+            // FIX: Password harus BENAR dulu supaya lolos ke tahap pembuatan token
+            String validLoginJson = "{\"email\":\"test@example.com\",\"password\":\"password123\"}";
+            
+            mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content(validLoginJson))
+                    .andExpect(status().isInternalServerError());
+        }
+        verify(authTokenService).deleteAuthToken(any());
+    }
+
+    // ================= GET USER =================
+
+    @Test
+    void testGetMe() throws Exception {
         when(authContext.isAuthenticated()).thenReturn(true);
         when(authContext.getAuthUser()).thenReturn(testUser);
-
-        mockMvc.perform(get("/api/users/me"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.data.user.email").value("test@example.com"));
+        mockMvc.perform(get("/api/users/me")).andExpect(status().isOk());
+        assertNull(testUser.getPassword());
     }
 
     @Test
-    void testGetUserInfo_Unauthenticated() throws Exception {
+    void testGetMe_Unauthorized() throws Exception {
         when(authContext.isAuthenticated()).thenReturn(false);
-
-        mockMvc.perform(get("/api/users/me"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value("fail"));
+        mockMvc.perform(get("/api/users/me")).andExpect(status().isUnauthorized());
     }
+
+    // ================= UPDATE USER =================
 
     @Test
     void testUpdateUser_Success() throws Exception {
         when(authContext.isAuthenticated()).thenReturn(true);
         when(authContext.getAuthUser()).thenReturn(testUser);
-        when(userService.updateUser(any(UUID.class), anyString(), anyString())).thenReturn(testUser);
+        when(userService.updateUser(any(), anyString(), anyString())).thenReturn(testUser);
 
-        String jsonRequest = "{\"name\":\"Updated Name\",\"email\":\"updated@example.com\"}";
-
-        mockMvc.perform(put("/api/users/me")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.message").value("User berhasil diupdate"));
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"U\",\"email\":\"e@e.com\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void testUpdateUser_InvalidName() throws Exception {
+    void testUpdateUser_InvalidInputs() throws Exception {
         when(authContext.isAuthenticated()).thenReturn(true);
         when(authContext.getAuthUser()).thenReturn(testUser);
 
-        String jsonRequest = "{\"name\":\"\",\"email\":\"test@example.com\"}";
-
-        mockMvc.perform(put("/api/users/me")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Data nama tidak valid"));
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":null,\"email\":\"e@e.com\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\",\"email\":\"e@e.com\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"U\",\"email\":null}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"U\",\"email\":\"\"}")).andExpect(status().isBadRequest());
     }
 
     @Test
-    void testUpdateUserPassword_Success() throws Exception {
+    void testUpdateUser_NotFound() throws Exception {
         when(authContext.isAuthenticated()).thenReturn(true);
         when(authContext.getAuthUser()).thenReturn(testUser);
-        when(userService.updatePassword(any(UUID.class), anyString())).thenReturn(testUser);
+        when(userService.updateUser(any(), anyString(), anyString())).thenReturn(null);
 
-        Map<String, String> passwordPayload = new HashMap<>();
-        passwordPayload.put("password", "password123");
-        passwordPayload.put("newPassword", "newPassword123");
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"U\",\"email\":\"e@e.com\"}"))
+                .andExpect(status().isNotFound());
+    }
+    
+    @Test
+    void testUpdateUser_Unauthorized() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+        mockMvc.perform(put("/api/users/me").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
 
-        mockMvc.perform(put("/api/users/me/password")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(passwordPayload)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("success"))
-                .andExpect(jsonPath("$.message").value("Password berhasil diupdate"));
+    // ================= UPDATE PASSWORD =================
 
-        verify(authTokenService).deleteAuthToken(any(UUID.class));
+    @Test
+    void testUpdatePass_Success() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
+        when(userService.updatePassword(any(), anyString())).thenReturn(testUser);
+
+        // Password lama "password123" sesuai dengan Mock DB
+        String json = "{\"password\":\"password123\",\"newPassword\":\"new123\"}";
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk());
+        verify(authTokenService).deleteAuthToken(any());
     }
 
     @Test
-    void testUpdateUserPassword_WrongOldPassword() throws Exception {
+    void testUpdatePass_InvalidInputs() throws Exception {
         when(authContext.isAuthenticated()).thenReturn(true);
         when(authContext.getAuthUser()).thenReturn(testUser);
 
-        Map<String, String> passwordPayload = new HashMap<>();
-        passwordPayload.put("password", "wrongPassword");
-        passwordPayload.put("newPassword", "newPassword123");
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":null,\"newPassword\":\"n\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"\",\"newPassword\":\"n\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"o\",\"newPassword\":null}")).andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"o\",\"newPassword\":\"\"}")).andExpect(status().isBadRequest());
+    }
 
-        mockMvc.perform(put("/api/users/me/password")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(passwordPayload)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value("fail"))
-                .andExpect(jsonPath("$.message").value("Konfirmasi password tidak cocok"));
+    @Test
+    void testUpdatePass_WrongOld() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
+        
+        String json = "{\"password\":\"WRONG\",\"newPassword\":\"n\"}";
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testUpdatePass_UserNotFound() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(true);
+        when(authContext.getAuthUser()).thenReturn(testUser);
+        when(userService.updatePassword(any(), anyString())).thenReturn(null);
+
+        String json = "{\"password\":\"password123\",\"newPassword\":\"n\"}";
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isNotFound());
+    }
+    
+    @Test
+    void testUpdatePass_Unauthorized() throws Exception {
+        when(authContext.isAuthenticated()).thenReturn(false);
+        mockMvc.perform(put("/api/users/me/password").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
     }
 }

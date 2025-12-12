@@ -1,203 +1,143 @@
-// package org.delcom.app.services;
+package org.delcom.app.services;
 
-// import org.junit.jupiter.api.BeforeEach;
-// import org.junit.jupiter.api.Test;
-// import org.junit.jupiter.api.io.TempDir;
-// import org.springframework.mock.web.MockMultipartFile;
-// import org.springframework.web.multipart.MultipartFile;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile; // Import interface ini
 
-// import java.io.IOException;
-// import java.nio.file.Files;
-// import java.nio.file.Path;
-// import java.util.UUID;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
 
-// import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*; // Penting: Import Mockito
 
-// class FileStorageServiceTest {
+class FileStorageServiceTest {
 
-//     @TempDir
-//     Path tempDir;
+    private FileStorageService fileStorageService;
 
-//     private FileStorageService fileStorageService;
-//     private UUID fertilizerId;
+    @TempDir
+    Path tempDir;
 
-//     @BeforeEach
-//     void setUp() {
-//         fileStorageService = new FileStorageService(tempDir.toString());
-//         fertilizerId = UUID.randomUUID();
-//     }
+    @BeforeEach
+    void setUp() {
+        fileStorageService = new FileStorageService(tempDir.toString());
+    }
 
-//     @Test
-//     void testStoreFile_Success() throws IOException {
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 "test.jpg",
-//                 "image/jpeg",
-//                 "test image content".getBytes()
-//         );
-
-//         String fileName = fileStorageService.storeFile(file, fertilizerId);
-
-//         assertNotNull(fileName);
-//         assertTrue(fileName.contains(fertilizerId.toString()));
-//         assertTrue(fileName.endsWith(".jpg"));
+    // -------------------------------------------------------------------------
+    // 1. TEST CONSTRUCTOR (Menutup Merah Catch Block)
+    // -------------------------------------------------------------------------
+    @Test
+    @DisplayName("Constructor: Gagal buat folder")
+    void testConstructor_Fail() throws IOException {
+        File blockingFile = new File(tempDir.toFile(), "blocker");
+        blockingFile.createNewFile();
         
-//         // Verify file exists
-//         Path storedFilePath = fileStorageService.loadFile(fileName);
-//         assertTrue(Files.exists(storedFilePath));
-//     }
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> {
+            new FileStorageService(blockingFile.getAbsolutePath());
+        });
+        assertTrue(ex.getMessage().contains("Could not create"));
+    }
 
-//     @Test
-//     void testStoreFile_NullFileName() {
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 null,
-//                 "image/jpeg",
-//                 "test content".getBytes()
-//         );
+    // -------------------------------------------------------------------------
+    // 2. TEST STORE FILE (Fix Bagian Merah NULL & EMPTY)
+    // -------------------------------------------------------------------------
 
-//         assertThrows(IOException.class, () -> {
-//             fileStorageService.storeFile(file, fertilizerId);
-//         });
-//     }
+    @Test
+    @DisplayName("storeFile: Nama File NULL (SOLUSI MERAH)")
+    void testStoreFile_NullName() {
+        // SOLUSI UTAMA: Gunakan Mockito untuk MEMAKSA getOriginalFilename() return NULL
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.getOriginalFilename()).thenReturn(null);
 
-//     @Test
-//     void testStoreFile_EmptyFileName() {
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 "",
-//                 "image/jpeg",
-//                 "test content".getBytes()
-//         );
+        UUID uuid = UUID.randomUUID();
 
-//         assertThrows(IOException.class, () -> {
-//             fileStorageService.storeFile(file, fertilizerId);
-//         });
-//     }
+        // Sekarang baris 'if (originalFileName == null)' pasti tereksekusi (True)
+        IOException ex = assertThrows(IOException.class, () -> fileStorageService.storeFile(file, uuid));
+        assertEquals("Invalid file name", ex.getMessage());
+    }
 
-//     @Test
-//     void testStoreFile_InvalidPath() {
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 "../test.jpg",
-//                 "image/jpeg",
-//                 "test content".getBytes()
-//         );
+    @Test
+    @DisplayName("storeFile: Nama File KOSONG")
+    void testStoreFile_EmptyName() {
+        // Untuk string kosong, MockMultipartFile biasa masih aman
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "", "image/png", "data".getBytes());
+        UUID uuid = UUID.randomUUID();
 
-//         assertThrows(IOException.class, () -> {
-//             fileStorageService.storeFile(file, fertilizerId);
-//         });
-//     }
+        IOException ex = assertThrows(IOException.class, () -> fileStorageService.storeFile(file, uuid));
+        assertEquals("Invalid file name", ex.getMessage());
+    }
 
-//     @Test
-//     void testStoreFile_WithoutExtension() throws IOException {
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 "testfile",
-//                 "application/octet-stream",
-//                 "test content".getBytes()
-//         );
+    @Test
+    @DisplayName("storeFile: Path Traversal")
+    void testStoreFile_PathTraversal() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "../hack.sh", "text/plain", "data".getBytes());
+        UUID uuid = UUID.randomUUID();
 
-//         String fileName = fileStorageService.storeFile(file, fertilizerId);
+        IOException ex = assertThrows(IOException.class, () -> fileStorageService.storeFile(file, uuid));
+        assertTrue(ex.getMessage().contains("Invalid file path"));
+    }
 
-//         assertNotNull(fileName);
-//         assertTrue(fileName.contains(fertilizerId.toString()));
-//         // Should still create file even without extension
-//     }
+    @Test
+    @DisplayName("storeFile: Sukses Normal")
+    void testStoreFile_SuccessNormal() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "foto.jpg", "image/jpeg", "content".getBytes());
+        
+        String res = fileStorageService.storeFile(file, UUID.randomUUID());
+        
+        assertTrue(res.endsWith(".jpg"));
+        assertTrue(Files.exists(tempDir.resolve(res)));
+    }
 
-//     @Test
-//     void testLoadFile_Success() throws IOException {
-//         // First, store a file
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 "test.jpg",
-//                 "image/jpeg",
-//                 "test content".getBytes()
-//         );
-//         String fileName = fileStorageService.storeFile(file, fertilizerId);
+    @Test
+    @DisplayName("storeFile: Sukses TANPA Ekstensi")
+    void testStoreFile_NoExtension() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "README", "text/plain", "content".getBytes());
+        
+        String res = fileStorageService.storeFile(file, UUID.randomUUID());
+        
+        assertFalse(res.contains("."));
+        assertTrue(Files.exists(tempDir.resolve(res)));
+    }
 
-//         // Then load it
-//         Path loadedPath = fileStorageService.loadFile(fileName);
+    // -------------------------------------------------------------------------
+    // 3. TEST DELETE & LOAD
+    // -------------------------------------------------------------------------
 
-//         assertNotNull(loadedPath);
-//         assertTrue(Files.exists(loadedPath));
-//         assertEquals("test content", Files.readString(loadedPath));
-//     }
+    @Test
+    @DisplayName("deleteFile: Sukses Hapus")
+    void testDeleteFile_Success() throws IOException {
+        String name = "sampah.txt";
+        Files.createFile(tempDir.resolve(name));
+        assertTrue(fileStorageService.deleteFile(name));
+    }
 
-//     @Test
-//     void testDeleteFile_Success() throws IOException {
-//         // Store a file first
-//         MockMultipartFile file = new MockMultipartFile(
-//                 "file",
-//                 "test.jpg",
-//                 "image/jpeg",
-//                 "test content".getBytes()
-//         );
-//         String fileName = fileStorageService.storeFile(file, fertilizerId);
+    @Test
+    @DisplayName("deleteFile: Gagal karena IOException")
+    void testDeleteFile_IOException() throws IOException {
+        String dirName = "folder_isi";
+        Path p = tempDir.resolve(dirName);
+        Files.createDirectories(p);
+        Files.createFile(p.resolve("kunci.txt"));
 
-//         // Verify file exists
-//         Path filePath = fileStorageService.loadFile(fileName);
-//         assertTrue(Files.exists(filePath));
+        assertFalse(fileStorageService.deleteFile(dirName));
+    }
+    
+    @Test
+    void testDeleteFile_NotFound() {
+        assertFalse(fileStorageService.deleteFile("ga_ada.txt"));
+    }
 
-//         // Delete the file
-//         boolean deleted = fileStorageService.deleteFile(fileName);
-
-//         assertTrue(deleted);
-//         assertFalse(Files.exists(filePath));
-//     }
-
-//     @Test
-//     void testDeleteFile_NonExistent() {
-//         boolean deleted = fileStorageService.deleteFile("nonexistent.jpg");
-//         assertFalse(deleted);
-//     }
-
-//     @Test
-//     void testStoreFile_ReplaceExisting() throws IOException {
-//         // Store first file
-//         MockMultipartFile file1 = new MockMultipartFile(
-//                 "file",
-//                 "test.jpg",
-//                 "image/jpeg",
-//                 "original content".getBytes()
-//         );
-//         String fileName1 = fileStorageService.storeFile(file1, fertilizerId);
-
-//         // Store second file with same fertilizer ID (will have different timestamp)
-//         Thread.sleep(10); // Small delay to ensure different timestamp
-//         MockMultipartFile file2 = new MockMultipartFile(
-//                 "file",
-//                 "test.jpg",
-//                 "image/jpeg",
-//                 "new content".getBytes()
-//         );
-//         String fileName2 = fileStorageService.storeFile(file2, fertilizerId);
-
-//         // Both files should exist (different names due to timestamp)
-//         assertNotEquals(fileName1, fileName2);
-//         assertTrue(Files.exists(fileStorageService.loadFile(fileName1)));
-//         assertTrue(Files.exists(fileStorageService.loadFile(fileName2)));
-//     }
-
-//     @Test
-//     void testStoreFile_DifferentExtensions() throws IOException {
-//         MockMultipartFile jpgFile = new MockMultipartFile(
-//                 "file",
-//                 "image.jpg",
-//                 "image/jpeg",
-//                 "jpg content".getBytes()
-//         );
-//         String jpgFileName = fileStorageService.storeFile(jpgFile, fertilizerId);
-//         assertTrue(jpgFileName.endsWith(".jpg"));
-
-//         MockMultipartFile pngFile = new MockMultipartFile(
-//                 "file",
-//                 "image.png",
-//                 "image/png",
-//                 "png content".getBytes()
-//         );
-//         UUID anotherFertilizerId = UUID.randomUUID();
-//         String pngFileName = fileStorageService.storeFile(pngFile, anotherFertilizerId);
-//         assertTrue(pngFileName.endsWith(".png"));
-//     }
-// }
+    @Test
+    void testLoadFile() {
+        assertNotNull(fileStorageService.loadFile("test.jpg"));
+    }
+}

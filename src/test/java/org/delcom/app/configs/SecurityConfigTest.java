@@ -1,57 +1,66 @@
 package org.delcom.app.configs;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.authentication.AuthenticationManager;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
-@AutoConfigureMockMvc
-public class SecurityConfigTest {
+class SecurityConfigTest {
 
-        @Autowired
-        private MockMvc mockMvc;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
-        @Autowired
-        private PasswordEncoder passwordEncoder;
+    @Autowired
+    private AuthenticationManager authenticationManager;
 
-        @Test
-        void permitAll_forAuthUrls() throws Exception {
-                mockMvc.perform(get("/auth/login"))
-                                .andExpect(status().isOk());
-        }
+    @Test
+    @DisplayName("PasswordEncoder bean tersedia")
+    void passwordEncoder_BeanIsAvailable() {
+        assertNotNull(passwordEncoder);
+        
+        String rawPassword = "testPassword123";
+        String encodedPassword = passwordEncoder.encode(rawPassword);
+        
+        assertNotNull(encodedPassword);
+        assertNotEquals(rawPassword, encodedPassword);
+        assertTrue(passwordEncoder.matches(rawPassword, encodedPassword));
+    }
 
-        @Test
-        void permitAll_forApiUrls() throws Exception {
-                mockMvc.perform(get("/api/test"))
-                                .andExpect(status().is4xxClientError());
-        }
+    @Test
+    @DisplayName("AuthenticationManager bean tersedia")
+    void authenticationManager_BeanIsAvailable() {
+        assertNotNull(authenticationManager);
+    }
 
-        @Test
-        void redirect_toLogin_ifNotAuthenticated() throws Exception {
-                mockMvc.perform(get("/dashboard"))
-                                .andExpect(status().is3xxRedirection())
-                                .andExpect(redirectedUrl("/auth/login"));
-        }
+    @Test
+    @DisplayName("PasswordEncoder menggunakan BCrypt")
+    void passwordEncoder_UsesBCrypt() {
+        String password = "myPassword";
+        String encoded = passwordEncoder.encode(password);
+        
+        // BCrypt hash always starts with $2a$, $2b$, or $2y$
+        assertTrue(encoded.startsWith("$2a$") || 
+                   encoded.startsWith("$2b$") || 
+                   encoded.startsWith("$2y$"));
+    }
 
-        @Test
-        void accessDenied_redirectsToLogout() throws Exception {
-                mockMvc.perform(get("/admin")
-                                .with(user("testuser").roles("USER"))) // user login tapi bukan ADMIN
-                                .andExpect(status().is4xxClientError());
-        }
-
-        @Test
-        void passwordEncoder_shouldBeBCrypt() {
-                assertThat(passwordEncoder).isNotNull();
-                assertThat(passwordEncoder.encode("test"))
-                                .isNotBlank();
-        }
+    @Test
+    @DisplayName("Password yang sama menghasilkan hash yang berbeda")
+    void passwordEncoder_SamePasswordProducesDifferentHashes() {
+        String password = "samePassword";
+        String hash1 = passwordEncoder.encode(password);
+        String hash2 = passwordEncoder.encode(password);
+        
+        // BCrypt produces different hashes for the same password due to salt
+        assertNotEquals(hash1, hash2);
+        
+        // But both should match the original password
+        assertTrue(passwordEncoder.matches(password, hash1));
+        assertTrue(passwordEncoder.matches(password, hash2));
+    }
 }

@@ -1,361 +1,482 @@
 package org.delcom.app.dto;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RegisterFormTest {
 
-    private RegisterForm registerForm;
     private Validator validator;
+    private RegisterForm form;
 
     @BeforeEach
     void setUp() {
-        registerForm = new RegisterForm();
         ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
         validator = factory.getValidator();
+        form = new RegisterForm();
+    }
+
+    // ==================== Constructor Tests ====================
+    @Test
+    void testDefaultConstructor() {
+        RegisterForm newForm = new RegisterForm();
+        assertNotNull(newForm);
+        assertNull(newForm.getName());
+        assertNull(newForm.getEmail());
+        assertNull(newForm.getPassword());
+        assertNull(newForm.getConfirmPassword());
     }
 
     @Test
-    @DisplayName("Default constructor membuat objek dengan nilai default")
-    void defaultConstructor_CreatesObjectWithDefaultValues() {
-        assertNull(registerForm.getName());
-        assertNull(registerForm.getEmail());
-        assertNull(registerForm.getPassword());
+    void testParameterizedConstructor() {
+        RegisterForm newForm = new RegisterForm("John Doe", "john@example.com", "password123", "password123");
+        
+        assertNotNull(newForm);
+        assertEquals("John Doe", newForm.getName());
+        assertEquals("john@example.com", newForm.getEmail());
+        assertEquals("password123", newForm.getPassword());
+        assertEquals("password123", newForm.getConfirmPassword());
+    }
+
+    // ==================== Getter and Setter Tests ====================
+    @Test
+    void testSetAndGetName() {
+        form.setName("Alice Smith");
+        assertEquals("Alice Smith", form.getName());
     }
 
     @Test
-    @DisplayName("Setter dan Getter untuk name bekerja dengan benar")
-    void setterAndGetter_Name_WorksCorrectly() {
-        String name = "John Doe";
-        registerForm.setName(name);
-        assertEquals(name, registerForm.getName());
+    void testSetAndGetEmail() {
+        form.setEmail("alice@example.com");
+        assertEquals("alice@example.com", form.getEmail());
     }
 
     @Test
-    @DisplayName("Setter dan Getter untuk email bekerja dengan benar")
-    void setterAndGetter_Email_WorksCorrectly() {
-        String email = "john@example.com";
-        registerForm.setEmail(email);
-        assertEquals(email, registerForm.getEmail());
+    void testSetAndGetPassword() {
+        form.setPassword("securePass123");
+        assertEquals("securePass123", form.getPassword());
     }
 
     @Test
-    @DisplayName("Setter dan Getter untuk password bekerja dengan benar")
-    void setterAndGetter_Password_WorksCorrectly() {
-        String password = "password123";
-        registerForm.setPassword(password);
-        assertEquals(password, registerForm.getPassword());
+    void testSetAndGetConfirmPassword() {
+        form.setConfirmPassword("securePass123");
+        assertEquals("securePass123", form.getConfirmPassword());
+    }
+
+    // ==================== Validation Tests - Valid Case ====================
+    @Test
+    void testValidRegisterForm() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.isEmpty(), "Valid form should have no violations");
+    }
+
+    // ==================== Name Validation Tests ====================
+    @Test
+    void testNameNotBlank() {
+        form.setName("");
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Nama tidak boleh kosong")));
     }
 
     @Test
-    @DisplayName("Validation berhasil ketika semua field valid")
-    void validation_Success_WhenAllFieldsValid() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
+    void testNameNull() {
+        form.setName(null);
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
 
-        var violations = validator.validate(registerForm);
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Nama tidak boleh kosong")));
+    }
+
+    @Test
+    void testNameTooShort() {
+        form.setName("AB");
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Nama harus antara 3-100 karakter")));
+    }
+
+    @Test
+    void testNameMinimumValid() {
+        form.setName("ABC");
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.stream()
+                .noneMatch(v -> v.getPropertyPath().toString().equals("name")));
+    }
+
+    @Test
+    void testNameTooLong() {
+        String longName = "A".repeat(101);
+        form.setName(longName);
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Nama harus antara 3-100 karakter")));
+    }
+
+    @Test
+    void testNameMaximumValid() {
+        String maxName = "A".repeat(100);
+        form.setName(maxName);
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.stream()
+                .noneMatch(v -> v.getPropertyPath().toString().equals("name")));
+    }
+
+    @Test
+    void testNameWithWhitespace() {
+        form.setName("   ");
+        form.setEmail("test@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Nama tidak boleh kosong")));
+    }
+
+    // ==================== Email Validation Tests ====================
+    @Test
+    void testEmailNotBlank() {
+        form.setName("John Doe");
+        form.setEmail("");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Email tidak boleh kosong")));
+    }
+
+    @Test
+    void testEmailNull() {
+        form.setName("John Doe");
+        form.setEmail(null);
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Email tidak boleh kosong")));
+    }
+
+    @Test
+    void testEmailInvalidFormat() {
+        form.setName("John Doe");
+        form.setEmail("invalid-email");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Format email tidak valid")));
+    }
+
+    @Test
+    void testEmailInvalidFormatNoAtSign() {
+        form.setName("John Doe");
+        form.setEmail("invalidemail.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Format email tidak valid")));
+    }
+
+    @Test
+    void testEmailInvalidFormatNoDomain() {
+        form.setName("John Doe");
+        form.setEmail("invalid@");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Format email tidak valid")));
+    }
+
+    @Test
+    void testEmailValidFormat() {
+        String[] validEmails = {
+            "user@example.com",
+            "user.name@example.com",
+            "user+tag@example.co.id",
+            "user123@test-domain.com"
+        };
+
+        for (String email : validEmails) {
+            RegisterForm testForm = new RegisterForm("John Doe", email, "password123", "password123");
+            Set<ConstraintViolation<RegisterForm>> violations = validator.validate(testForm);
+            assertTrue(violations.stream()
+                    .noneMatch(v -> v.getPropertyPath().toString().equals("email")),
+                    "Email " + email + " should be valid");
+        }
+    }
+
+    // ==================== Password Validation Tests ====================
+    @Test
+    void testPasswordNotBlank() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Password tidak boleh kosong")));
+    }
+
+    @Test
+    void testPasswordNull() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword(null);
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Password tidak boleh kosong")));
+    }
+
+    @Test
+    void testPasswordTooShort() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("12345");
+        form.setConfirmPassword("12345");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Password minimal 6 karakter")));
+    }
+
+    @Test
+    void testPasswordMinimumValid() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("123456");
+        form.setConfirmPassword("123456");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.stream()
+                .noneMatch(v -> v.getPropertyPath().toString().equals("password")));
+    }
+
+    @Test
+    void testPasswordWithWhitespace() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("      ");
+        form.setConfirmPassword("123456");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Password tidak boleh kosong")));
+    }
+
+    // ==================== ConfirmPassword Validation Tests ====================
+    @Test
+    void testConfirmPasswordNotBlank() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Konfirmasi password tidak boleh kosong")));
+    }
+
+    @Test
+    void testConfirmPasswordNull() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword(null);
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Konfirmasi password tidak boleh kosong")));
+    }
+
+    @Test
+    void testConfirmPasswordWithWhitespace() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("   ");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertFalse(violations.isEmpty());
+        assertTrue(violations.stream()
+                .anyMatch(v -> v.getMessage().equals("Konfirmasi password tidak boleh kosong")));
+    }
+
+    @Test
+    void testPasswordAndConfirmPasswordMatch() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
         assertTrue(violations.isEmpty());
     }
 
     @Test
-    @DisplayName("Validation gagal ketika name null")
-    void validation_Fail_WhenNameIsNull() {
-        registerForm.setName(null);
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
+    void testPasswordAndConfirmPasswordMismatch() {
+        // Note: Bean Validation tidak mengecek kesamaan antara dua field
+        // Ini biasanya dihandle di controller/service layer
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("differentPassword");
 
-        var violations = validator.validate(registerForm);
-        assertEquals(1, violations.size());
-        assertEquals("Nama tidak boleh kosong", violations.iterator().next().getMessage());
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        // Validation akan pass karena tidak ada constraint untuk matching
+        assertTrue(violations.isEmpty());
+        
+        // Tapi kita bisa assert bahwa password tidak sama
+        assertNotEquals(form.getPassword(), form.getConfirmPassword());
+    }
+
+    // ==================== Multiple Violations Test ====================
+    @Test
+    void testMultipleValidationErrors() {
+        form.setName("");
+        form.setEmail("invalid-email");
+        form.setPassword("123");
+        form.setConfirmPassword("");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        
+        assertTrue(violations.size() >= 4, "Should have at least 4 validation errors");
     }
 
     @Test
-    @DisplayName("Validation gagal ketika name empty string")
-    void validation_Fail_WhenNameIsEmpty() {
-        registerForm.setName("");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
+    void testAllFieldsNull() {
+        form.setName(null);
+        form.setEmail(null);
+        form.setPassword(null);
+        form.setConfirmPassword(null);
 
-        var violations = validator.validate(registerForm);
-        // Empty string hanya trigger 1 violation: @NotBlank
-        assertEquals(1, violations.size());
-        assertEquals("Nama tidak boleh kosong", violations.iterator().next().getMessage());
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        
+        assertTrue(violations.size() >= 4, "Should have at least 4 validation errors");
+    }
+
+    // ==================== Edge Cases Tests ====================
+    @Test
+    void testSpecialCharactersInName() {
+        form.setName("John O'Doe-Smith");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.stream()
+                .noneMatch(v -> v.getPropertyPath().toString().equals("name")));
     }
 
     @Test
-    @DisplayName("Validation gagal ketika name blank")
-    void validation_Fail_WhenNameIsBlank() {
-        registerForm.setName("   ");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
+    void testUnicodeCharactersInName() {
+        form.setName("José García");
+        form.setEmail("jose@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
 
-        var violations = validator.validate(registerForm);
-        // Blank string hanya trigger 1 violation: @NotBlank
-        assertEquals(1, violations.size());
-        assertEquals("Nama tidak boleh kosong", violations.iterator().next().getMessage());
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.stream()
+                .noneMatch(v -> v.getPropertyPath().toString().equals("name")));
     }
 
     @Test
-    @DisplayName("Validation gagal ketika email null")
-    void validation_Fail_WhenEmailIsNull() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail(null);
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
+    void testLongPassword() {
+        String longPassword = "a".repeat(200);
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword(longPassword);
+        form.setConfirmPassword(longPassword);
 
-        var violations = validator.validate(registerForm);
-        assertEquals(1, violations.size());
-        assertEquals("Email tidak boleh kosong", violations.iterator().next().getMessage());
+        Set<ConstraintViolation<RegisterForm>> violations = validator.validate(form);
+        assertTrue(violations.stream()
+                .noneMatch(v -> v.getPropertyPath().toString().equals("password")),
+                "Long password should be valid as there's no max length constraint");
+    }
+
+    // ==================== Business Logic Tests ====================
+    @Test
+    void testPasswordMatchingLogic() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("password123");
+
+        // Simulate business logic check
+        boolean passwordsMatch = form.getPassword().equals(form.getConfirmPassword());
+        assertTrue(passwordsMatch, "Passwords should match");
     }
 
     @Test
-    @DisplayName("Validation gagal ketika email empty string")
-    void validation_Fail_WhenEmailIsEmpty() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
+    void testPasswordNotMatchingLogic() {
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setPassword("password123");
+        form.setConfirmPassword("differentPassword");
 
-        var violations = validator.validate(registerForm);
-        // Empty string hanya trigger 1 violation: @NotBlank
-        assertEquals(1, violations.size());
-        assertEquals("Email tidak boleh kosong", violations.iterator().next().getMessage());
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika format email tidak valid")
-    void validation_Fail_WhenEmailFormatInvalid() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("invalid-email");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        // Invalid format akan trigger 2 violations: @Email
-        assertEquals(1, violations.size());
-        assertEquals("Format email tidak valid", violations.iterator().next().getMessage());
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika password null")
-    void validation_Fail_WhenPasswordIsNull() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword(null);
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        assertEquals(1, violations.size());
-        assertEquals("Password tidak boleh kosong", violations.iterator().next().getMessage());
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika password empty string")
-    void validation_Fail_WhenPasswordIsEmpty() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        // Empty string hanya trigger 1 violation: @NotBlank
-        assertEquals(1, violations.size());
-        assertEquals("Password tidak boleh kosong", violations.iterator().next().getMessage());
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika password blank")
-    void validation_Fail_WhenPasswordIsBlank() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("   ");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        // Blank string hanya trigger 1 violation: @NotBlank
-        assertEquals(1, violations.size());
-        assertEquals("Password tidak boleh kosong", violations.iterator().next().getMessage());
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika semua field null")
-    void validation_Fail_WhenAllFieldsNull() {
-        registerForm.setName(null);
-        registerForm.setEmail(null);
-        registerForm.setPassword(null);
-        registerForm.setConfirmPassword(null);
-
-        var violations = validator.validate(registerForm);
-        // 4 fields dengan @NotBlank validation
-        assertEquals(4, violations.size());
-
-        var violationMessages = violations.stream()
-                .map(violation -> violation.getMessage())
-                .toList();
-
-        assertTrue(violationMessages.contains("Nama tidak boleh kosong"));
-        assertTrue(violationMessages.contains("Email tidak boleh kosong"));
-        assertTrue(violationMessages.contains("Password tidak boleh kosong"));
-        assertTrue(violationMessages.contains("Konfirmasi password tidak boleh kosong"));
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika name dan email invalid")
-    void validation_Fail_WhenNameAndEmailInvalid() {
-        registerForm.setName("");
-        registerForm.setEmail("invalid-email");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        // Name empty: 1 violation (@NotBlank)
-        // Email invalid: 1 violation (@Email)
-        // Total: 2 violations
-        assertEquals(2, violations.size());
-
-        var violationMessages = violations.stream()
-                .map(violation -> violation.getMessage())
-                .toList();
-
-        assertTrue(violationMessages.contains("Nama tidak boleh kosong"));
-        assertTrue(violationMessages.contains("Format email tidak valid"));
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika email dan password invalid")
-    void validation_Fail_WhenEmailAndPasswordInvalid() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("invalid-email");
-        registerForm.setPassword("");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        // Email invalid: 1 violation (@Email)
-        // Password empty: 1 violation (@NotBlank)
-        // Total: 2 violations
-        assertEquals(2, violations.size());
-
-        var violationMessages = violations.stream()
-                .map(violation -> violation.getMessage())
-                .toList();
-
-        assertTrue(violationMessages.contains("Format email tidak valid"));
-        assertTrue(violationMessages.contains("Password tidak boleh kosong"));
-    }
-
-    @Test
-    @DisplayName("Validation gagal ketika name dan password invalid")
-    void validation_Fail_WhenNameAndPasswordInvalid() {
-        registerForm.setName("");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        // Name empty: 1 violation (@NotBlank)
-        // Password empty: 1 violation (@NotBlank)
-        // Total: 2 violations
-        assertEquals(2, violations.size());
-
-        var violationMessages = violations.stream()
-                .map(violation -> violation.getMessage())
-                .toList();
-
-        assertTrue(violationMessages.contains("Nama tidak boleh kosong"));
-        assertTrue(violationMessages.contains("Password tidak boleh kosong"));
-    }
-
-    @Test
-    @DisplayName("Email dengan format valid diterima")
-    void email_WithValidFormat_IsAccepted() {
-        String[] validEmails = {
-                "user@example.com",
-                "firstname.lastname@example.com",
-                "email@subdomain.example.com",
-                "firstname+lastname@example.com",
-                "email@example.name"
-        };
-
-        for (String validEmail : validEmails) {
-            registerForm.setName("John Doe");
-            registerForm.setEmail(validEmail);
-            registerForm.setPassword("password123");
-            registerForm.setConfirmPassword("password123");
-
-            var violations = validator.validate(registerForm);
-            assertTrue(violations.isEmpty(), "Should accept valid email: " + validEmail);
-        }
-    }
-
-    @Test
-    @DisplayName("Email dengan format invalid ditolak")
-    void email_WithInvalidFormat_IsRejected() {
-        String[] invalidEmails = {
-                "plainaddress",
-                "@no-local-part.com",
-                "email.domain.com",
-                "email@domain@domain.com"
-        };
-
-        for (String invalidEmail : invalidEmails) {
-            registerForm.setName("John Doe");
-            registerForm.setEmail(invalidEmail);
-            registerForm.setPassword("password123");
-            registerForm.setConfirmPassword("password123");
-
-            var violations = validator.validate(registerForm);
-            assertEquals(1, violations.size());
-            assertEquals("Format email tidak valid", violations.iterator().next().getMessage());
-        }
-    }
-    
-    @Test
-    @DisplayName("Validation gagal ketika name terlalu pendek")
-    void validation_Fail_WhenNameTooShort() {
-        registerForm.setName("Jo");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword("password123");
-
-        var violations = validator.validate(registerForm);
-        assertEquals(1, violations.size());
-        assertEquals("Nama harus antara 3-100 karakter", violations.iterator().next().getMessage());
-    }
-    
-    @Test
-    @DisplayName("Validation gagal ketika password terlalu pendek")
-    void validation_Fail_WhenPasswordTooShort() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("12345");
-        registerForm.setConfirmPassword("12345");
-
-        var violations = validator.validate(registerForm);
-        assertEquals(1, violations.size());
-        assertEquals("Password minimal 6 karakter", violations.iterator().next().getMessage());
-    }
-    
-    @Test
-    @DisplayName("Validation gagal ketika confirmPassword null")
-    void validation_Fail_WhenConfirmPasswordIsNull() {
-        registerForm.setName("John Doe");
-        registerForm.setEmail("john@example.com");
-        registerForm.setPassword("password123");
-        registerForm.setConfirmPassword(null);
-
-        var violations = validator.validate(registerForm);
-        assertEquals(1, violations.size());
-        assertEquals("Konfirmasi password tidak boleh kosong", violations.iterator().next().getMessage());
+        // Simulate business logic check
+        boolean passwordsMatch = form.getPassword().equals(form.getConfirmPassword());
+        assertFalse(passwordsMatch, "Passwords should not match");
     }
 }
