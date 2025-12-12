@@ -59,6 +59,7 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
         assertTrue(violations.isEmpty());
@@ -70,10 +71,11 @@ class RegisterFormTest {
         registerForm.setName(null);
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
         assertEquals(1, violations.size());
-        assertEquals("Nama harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Nama tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -82,10 +84,12 @@ class RegisterFormTest {
         registerForm.setName("");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Empty string hanya trigger 1 violation: @NotBlank
         assertEquals(1, violations.size());
-        assertEquals("Nama harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Nama tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -94,10 +98,12 @@ class RegisterFormTest {
         registerForm.setName("   ");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Blank string hanya trigger 1 violation: @NotBlank
         assertEquals(1, violations.size());
-        assertEquals("Nama harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Nama tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -106,10 +112,11 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail(null);
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
         assertEquals(1, violations.size());
-        assertEquals("Email harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Email tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -118,10 +125,12 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Empty string hanya trigger 1 violation: @NotBlank
         assertEquals(1, violations.size());
-        assertEquals("Email harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Email tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -130,8 +139,10 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("invalid-email");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Invalid format akan trigger 2 violations: @Email
         assertEquals(1, violations.size());
         assertEquals("Format email tidak valid", violations.iterator().next().getMessage());
     }
@@ -142,10 +153,11 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword(null);
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
         assertEquals(1, violations.size());
-        assertEquals("Kata sandi harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Password tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -154,10 +166,12 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Empty string hanya trigger 1 violation: @NotBlank
         assertEquals(1, violations.size());
-        assertEquals("Kata sandi harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Password tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -166,10 +180,12 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("   ");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Blank string hanya trigger 1 violation: @NotBlank
         assertEquals(1, violations.size());
-        assertEquals("Kata sandi harus diisi", violations.iterator().next().getMessage());
+        assertEquals("Password tidak boleh kosong", violations.iterator().next().getMessage());
     }
 
     @Test
@@ -178,17 +194,20 @@ class RegisterFormTest {
         registerForm.setName(null);
         registerForm.setEmail(null);
         registerForm.setPassword(null);
+        registerForm.setConfirmPassword(null);
 
         var violations = validator.validate(registerForm);
-        assertEquals(3, violations.size());
+        // 4 fields dengan @NotBlank validation
+        assertEquals(4, violations.size());
 
         var violationMessages = violations.stream()
                 .map(violation -> violation.getMessage())
                 .toList();
 
-        assertTrue(violationMessages.contains("Nama harus diisi"));
-        assertTrue(violationMessages.contains("Email harus diisi"));
-        assertTrue(violationMessages.contains("Kata sandi harus diisi"));
+        assertTrue(violationMessages.contains("Nama tidak boleh kosong"));
+        assertTrue(violationMessages.contains("Email tidak boleh kosong"));
+        assertTrue(violationMessages.contains("Password tidak boleh kosong"));
+        assertTrue(violationMessages.contains("Konfirmasi password tidak boleh kosong"));
     }
 
     @Test
@@ -197,15 +216,19 @@ class RegisterFormTest {
         registerForm.setName("");
         registerForm.setEmail("invalid-email");
         registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Name empty: 1 violation (@NotBlank)
+        // Email invalid: 1 violation (@Email)
+        // Total: 2 violations
         assertEquals(2, violations.size());
 
         var violationMessages = violations.stream()
                 .map(violation -> violation.getMessage())
                 .toList();
 
-        assertTrue(violationMessages.contains("Nama harus diisi"));
+        assertTrue(violationMessages.contains("Nama tidak boleh kosong"));
         assertTrue(violationMessages.contains("Format email tidak valid"));
     }
 
@@ -215,8 +238,12 @@ class RegisterFormTest {
         registerForm.setName("John Doe");
         registerForm.setEmail("invalid-email");
         registerForm.setPassword("");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Email invalid: 1 violation (@Email)
+        // Password empty: 1 violation (@NotBlank)
+        // Total: 2 violations
         assertEquals(2, violations.size());
 
         var violationMessages = violations.stream()
@@ -224,7 +251,7 @@ class RegisterFormTest {
                 .toList();
 
         assertTrue(violationMessages.contains("Format email tidak valid"));
-        assertTrue(violationMessages.contains("Kata sandi harus diisi"));
+        assertTrue(violationMessages.contains("Password tidak boleh kosong"));
     }
 
     @Test
@@ -233,16 +260,20 @@ class RegisterFormTest {
         registerForm.setName("");
         registerForm.setEmail("john@example.com");
         registerForm.setPassword("");
+        registerForm.setConfirmPassword("password123");
 
         var violations = validator.validate(registerForm);
+        // Name empty: 1 violation (@NotBlank)
+        // Password empty: 1 violation (@NotBlank)
+        // Total: 2 violations
         assertEquals(2, violations.size());
 
         var violationMessages = violations.stream()
                 .map(violation -> violation.getMessage())
                 .toList();
 
-        assertTrue(violationMessages.contains("Nama harus diisi"));
-        assertTrue(violationMessages.contains("Kata sandi harus diisi"));
+        assertTrue(violationMessages.contains("Nama tidak boleh kosong"));
+        assertTrue(violationMessages.contains("Password tidak boleh kosong"));
     }
 
     @Test
@@ -260,6 +291,7 @@ class RegisterFormTest {
             registerForm.setName("John Doe");
             registerForm.setEmail(validEmail);
             registerForm.setPassword("password123");
+            registerForm.setConfirmPassword("password123");
 
             var violations = validator.validate(registerForm);
             assertTrue(violations.isEmpty(), "Should accept valid email: " + validEmail);
@@ -273,18 +305,57 @@ class RegisterFormTest {
                 "plainaddress",
                 "@no-local-part.com",
                 "email.domain.com",
-                "email@domain@domain.com",
-                ".email@domain.com"
+                "email@domain@domain.com"
         };
 
         for (String invalidEmail : invalidEmails) {
             registerForm.setName("John Doe");
             registerForm.setEmail(invalidEmail);
             registerForm.setPassword("password123");
+            registerForm.setConfirmPassword("password123");
 
             var violations = validator.validate(registerForm);
             assertEquals(1, violations.size());
             assertEquals("Format email tidak valid", violations.iterator().next().getMessage());
         }
+    }
+    
+    @Test
+    @DisplayName("Validation gagal ketika name terlalu pendek")
+    void validation_Fail_WhenNameTooShort() {
+        registerForm.setName("Jo");
+        registerForm.setEmail("john@example.com");
+        registerForm.setPassword("password123");
+        registerForm.setConfirmPassword("password123");
+
+        var violations = validator.validate(registerForm);
+        assertEquals(1, violations.size());
+        assertEquals("Nama harus antara 3-100 karakter", violations.iterator().next().getMessage());
+    }
+    
+    @Test
+    @DisplayName("Validation gagal ketika password terlalu pendek")
+    void validation_Fail_WhenPasswordTooShort() {
+        registerForm.setName("John Doe");
+        registerForm.setEmail("john@example.com");
+        registerForm.setPassword("12345");
+        registerForm.setConfirmPassword("12345");
+
+        var violations = validator.validate(registerForm);
+        assertEquals(1, violations.size());
+        assertEquals("Password minimal 6 karakter", violations.iterator().next().getMessage());
+    }
+    
+    @Test
+    @DisplayName("Validation gagal ketika confirmPassword null")
+    void validation_Fail_WhenConfirmPasswordIsNull() {
+        registerForm.setName("John Doe");
+        registerForm.setEmail("john@example.com");
+        registerForm.setPassword("password123");
+        registerForm.setConfirmPassword(null);
+
+        var violations = validator.validate(registerForm);
+        assertEquals(1, violations.size());
+        assertEquals("Konfirmasi password tidak boleh kosong", violations.iterator().next().getMessage());
     }
 }

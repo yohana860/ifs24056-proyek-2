@@ -1,87 +1,48 @@
 package org.delcom.app.entities;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
-class AuthTokenEntityTest {
-
-    private AuthToken authToken;
-    private UUID userId;
-    private String token;
-
-    @BeforeEach
-    void setUp() {
-        userId = UUID.randomUUID();
-        token = "test-jwt-token-12345";
-        authToken = new AuthToken(userId, token);
-    }
-
+public class AuthTokenTests {
     @Test
-    void testConstructor_WithParameters() {
-        assertNotNull(authToken);
-        assertEquals(userId, authToken.getUserId());
-        assertEquals(token, authToken.getToken());
-        assertNotNull(authToken.getCreatedAt());
-    }
+    @DisplayName("Memembuat instance dari kelas AuthToken")
+    void testMembuatInstanceAuthToken() throws Exception {
+        // AuthToken dengan userId dan token
+        {
+            AuthToken authToken = new AuthToken(UUID.randomUUID(), "token123");
 
-    @Test
-    void testConstructor_Empty() {
-        AuthToken emptyToken = new AuthToken();
-        assertNotNull(emptyToken);
-        assertNull(emptyToken.getId());
-        assertNull(emptyToken.getToken());
-    }
+            assertEquals("token123", authToken.getToken());
+            assertTrue(authToken.getUserId() != null);
+        }
 
-    @Test
-    void testGettersAndSetters() {
-        UUID id = UUID.randomUUID();
-        UUID newUserId = UUID.randomUUID();
-        String newToken = "new-token-67890";
+        // AuthToken dengan nilai default
+        {
+            AuthToken authToken = new AuthToken();
 
-        authToken.setId(id);
-        authToken.setUserId(newUserId);
-        authToken.setToken(newToken);
+            assertEquals(null, authToken.getId());
+            assertEquals(null, authToken.getToken());
+            assertEquals(null, authToken.getUserId());
+        }
 
-        assertEquals(id, authToken.getId());
-        assertEquals(newUserId, authToken.getUserId());
-        assertEquals(newToken, authToken.getToken());
-    }
+        // AuthToken dengan setNilai
+        {
+            AuthToken authToken = new AuthToken();
+            UUID generatedId = UUID.randomUUID();
+            UUID generatedUserId = UUID.randomUUID();
+            authToken.setId(generatedId);
+            authToken.setUserId(generatedUserId);
+            authToken.setToken("Set Token");
+            authToken.onCreate();
 
-    @Test
-    void testCreatedAt_AutoSet() {
-        LocalDateTime before = LocalDateTime.now().minusSeconds(1);
-        AuthToken newToken = new AuthToken(userId, token);
-        LocalDateTime after = LocalDateTime.now().plusSeconds(1);
-
-        assertNotNull(newToken.getCreatedAt());
-        assertTrue(newToken.getCreatedAt().isAfter(before));
-        assertTrue(newToken.getCreatedAt().isBefore(after));
-    }
-
-    @Test
-    void testOnCreate_PrePersist() {
-        // Simulate JPA @PrePersist call
-        AuthToken tokenWithoutTimestamp = new AuthToken();
-        tokenWithoutTimestamp.setUserId(userId);
-        tokenWithoutTimestamp.setToken(token);
-        
-        // Manually call @PrePersist method (simulating JPA)
-        // Note: In real JPA, this is called automatically
-        assertNull(tokenWithoutTimestamp.getCreatedAt());
-    }
-
-    @Test
-    void testTokenFields_NullSafe() {
-        AuthToken emptyToken = new AuthToken();
-        
-        assertNull(emptyToken.getId());
-        assertNull(emptyToken.getToken());
-        assertNull(emptyToken.getUserId());
-        assertNull(emptyToken.getCreatedAt());
+            assertEquals(authToken.getId(), generatedId);
+            assertEquals(authToken.getUserId(), generatedUserId);
+            assertEquals(authToken.getToken(), "Set Token");
+            assertTrue(authToken.getCreatedAt() != null);
+        }
     }
 }

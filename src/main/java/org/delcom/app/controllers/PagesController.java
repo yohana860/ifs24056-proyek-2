@@ -1,87 +1,98 @@
 package org.delcom.app.controllers;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
 import org.delcom.app.configs.CustomUserDetails;
 import org.delcom.app.entities.Fertilizer;
 import org.delcom.app.entities.User;
 import org.delcom.app.services.FertilizerService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 
-import java.time.LocalDate;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.UUID;
+@Controller
+public class PagesController {
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.*;
+    @Autowired
+    private FertilizerService fertilizerService;
 
-@ExtendWith(MockitoExtension.class)
-class PagesControllerTest {
-
-    @Mock private FertilizerService fertilizerService;
-    @Mock private Model model;
-    @Mock private SecurityContext securityContext;
-    @Mock private Authentication authentication;
-    
-    @InjectMocks private PagesController pagesController;
-
-    private User authUser;
-
-    @BeforeEach
-    void setUp() {
-        authUser = new User("Test", "test@mail.com", "pass");
-        authUser.setId(UUID.randomUUID());
+    private User getAuthenticatedUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated() 
+            || authentication instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof CustomUserDetails) {
+            return ((CustomUserDetails) principal).getUser();
+        }
+        return null;
     }
 
-    private void mockAuthenticatedUser() {
-        CustomUserDetails userDetails = new CustomUserDetails(authUser);
-        // Kita mock Authentication agar isAuthenticated() return true dan Principal benar
-        when(authentication.isAuthenticated()).thenReturn(true);
-        when(authentication.getPrincipal()).thenReturn(userDetails);
+    // ... (Method stockPage tetap sama)
+
+    @GetMapping("/reports")
+    public String reportsPage(Model model) {
+        User authUser = getAuthenticatedUser();
+        if (authUser == null) return "redirect:/auth/login";
+
+        UUID userId = authUser.getId();
+        List<Fertilizer> fertilizers = fertilizerService.getAllFertilizers(userId, null);
         
-        SecurityContextHolder.setContext(securityContext);
-        when(securityContext.getAuthentication()).thenReturn(authentication);
-    }
+        double totalValue = 0;
+        int lowStockCount = 0;
+        int expiringSoonCount = 0;
+        LocalDate today = LocalDate.now();
 
-    @Test
-    void testReportsPage_Calculations() {
-        mockAuthenticatedUser(); // Setup auth sukses
+        for (Fertilizer f : fertilizers) {
+            double price = (f.getPrice() != null) ? f.getPrice() : 0.0;
+            int stock = (f.getStock() != null) ? f.getStock() : 0;
 
-        Fertilizer f1 = new Fertilizer(); f1.setPrice(100.0); f1.setStock(10); f1.setExpiryDate(LocalDate.now().plusDays(5));
-        Fertilizer f2 = new Fertilizer(); f2.setPrice(200.0); f2.setStock(5); f2.setExpiryDate(LocalDate.now().plusDays(100));
+            totalValue += (price * stock);
 
-        when(fertilizerService.getAllFertilizers(authUser.getId(), null)).thenReturn(Arrays.asList(f1, f2));
+            if (stock < 10) lowStockCount++;
 
-        String viewName = pagesController.reportsPage(model);
+            if (f.getExpiryDate() != null) {
+                long daysUntilExpiry = ChronoUnit.DAYS.between(today, f.getExpiryDate());
+                if (daysUntilExpiry >= 0 && daysUntilExpiry <= 30) {
+                    expiringSoonCount++;
+                }
+            }
+        }
 
-        assertEquals("pages/reports", viewName);
-        verify(model).addAttribute("totalValue", 2000.0);
-    }
-
-    @Test
-    void testSettingsPage_Success() {
-        mockAuthenticatedUser(); // Setup auth sukses
-        when(fertilizerService.getAllFertilizers(authUser.getId(), null)).thenReturn(Collections.emptyList());
-
-        String viewName = pagesController.settingsPage(model);
-        assertEquals("pages/settings", viewName);
-    }
-    
-    @Test
-    void testNotAuthenticated() {
-        // Setup context kosong/null
-        SecurityContextHolder.clearContext();
+        model.addAttribute("auth", authUser);
+        model.addAttribute("pageTitle", "Laporan");
+        model.addAttribute("fertilizers", fertilizers);
+        model.addAttribute("totalValue", totalValue);
+        model.addAttribute("lowStockCount", lowStockCount);
+        model.addAttribute("expiringSoonCount", expiringSoonCount);
         
-        String viewName = pagesController.reportsPage(model);
-        assertEquals("redirect:/auth/login", viewName);
+        // Pastikan file reports.html ada di folder: src/main/resources/templates/pages/
+        return "pages/reports"; 
+    }
+
+    @GetMapping("/settings")
+    public String settingsPage(Model model) {
+        User authUser = getAuthenticatedUser();
+        if (authUser == null) return "redirect:/auth/login";
+        
+        // PERBAIKAN: Ambil data total pupuk agar tidak error di HTML
+        UUID userId = authUser.getId();
+        List<Fertilizer> fertilizers = fertilizerService.getAllFertilizers(userId, null);
+        int totalFertilizers = fertilizers.size();
+
+        model.addAttribute("auth", authUser);
+        model.addAttribute("pageTitle", "Pengaturan");
+        model.addAttribute("totalFertilizers", totalFertilizers); // Kirim data ini!
+        
+        // Pastikan file settings.html ada di folder: src/main/resources/templates/pages/
+        return "pages/settings";
     }
 }

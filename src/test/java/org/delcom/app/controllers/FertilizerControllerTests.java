@@ -50,10 +50,8 @@ class FertilizerControllerTest {
 
     @BeforeEach
     void setUp() {
-        // Setup ObjectMapper dengan disable WRITE_DATES_AS_TIMESTAMPS
+        // Setup ObjectMapper - tidak perlu config khusus untuk test ini
         objectMapper = new ObjectMapper();
-        objectMapper.findAndRegisterModules(); // Auto-register semua modules
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
         fertilizerController = new FertilizerController(fertilizerService, fileStorageService);
         fertilizerController.authContext = authContext;
@@ -211,9 +209,21 @@ class FertilizerControllerTest {
                 anyDouble(), anyString(), any(LocalDate.class), anyString()
         )).thenReturn(testFertilizer);
 
+        // Gunakan Map untuk request body tanpa serialize Fertilizer object
+        String jsonRequest = String.format(
+            "{\"name\":\"%s\",\"type\":\"%s\",\"stock\":%d,\"price\":%f,\"supplier\":\"%s\",\"expiryDate\":\"%s\",\"description\":\"%s\"}",
+            testFertilizer.getName(),
+            testFertilizer.getType(),
+            testFertilizer.getStock(),
+            testFertilizer.getPrice(),
+            testFertilizer.getSupplier(),
+            testFertilizer.getExpiryDate().toString(),
+            testFertilizer.getDescription()
+        );
+
         mockMvc.perform(put("/api/fertilizers/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(testFertilizer)))
+                        .content(jsonRequest))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("success"))
                 .andExpect(jsonPath("$.message").value("Fertilizer berhasil diperbarui"));
@@ -222,11 +232,22 @@ class FertilizerControllerTest {
     @Test
     void testUpdateFertilizer_InvalidPrice() throws Exception {
         UUID id = testFertilizer.getId();
-        testFertilizer.setPrice(-100.0);
+        
+        // Buat JSON manual dengan price invalid
+        String jsonRequest = String.format(
+            "{\"name\":\"%s\",\"type\":\"%s\",\"stock\":%d,\"price\":%f,\"supplier\":\"%s\",\"expiryDate\":\"%s\",\"description\":\"%s\"}",
+            testFertilizer.getName(),
+            testFertilizer.getType(),
+            testFertilizer.getStock(),
+            -100.0, // Invalid price
+            testFertilizer.getSupplier(),
+            testFertilizer.getExpiryDate().toString(),
+            testFertilizer.getDescription()
+        );
 
         mockMvc.perform(put("/api/fertilizers/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(testFertilizer)))
+                        .content(jsonRequest))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value("fail"))
                 .andExpect(jsonPath("$.message").value("Harga tidak valid"));
@@ -235,17 +256,27 @@ class FertilizerControllerTest {
     @Test
     void testUpdateFertilizer_NotFound() throws Exception {
         UUID id = testFertilizer.getId();
-        // Reset price ke valid
-        testFertilizer.setPrice(50000.0);
         
         lenient().when(fertilizerService.updateFertilizer(
                 any(UUID.class), eq(id), anyString(), anyString(), anyInt(),
                 anyDouble(), anyString(), any(LocalDate.class), anyString()
         )).thenReturn(null);
 
+        // Buat JSON manual
+        String jsonRequest = String.format(
+            "{\"name\":\"%s\",\"type\":\"%s\",\"stock\":%d,\"price\":%f,\"supplier\":\"%s\",\"expiryDate\":\"%s\",\"description\":\"%s\"}",
+            testFertilizer.getName(),
+            testFertilizer.getType(),
+            testFertilizer.getStock(),
+            testFertilizer.getPrice(),
+            testFertilizer.getSupplier(),
+            testFertilizer.getExpiryDate().toString(),
+            testFertilizer.getDescription()
+        );
+
         mockMvc.perform(put("/api/fertilizers/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(testFertilizer)))
+                        .content(jsonRequest))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value("fail"))
                 .andExpect(jsonPath("$.message").value("Fertilizer tidak ditemukan"));
